@@ -57,6 +57,12 @@ impl Animator {
         };
 
         animator.init();
+        if let Err(err) = animator.load_preset_list() {
+            self.logger.log(
+                format!("Failed to load presets for {}: {err}", animation_type),
+                Severity::Error,
+            );
+        }
         self.active_animations.push(animator);
         self.current_animation_index = Some(self.active_animations.len() - 1);
         self.logger.log(
@@ -69,6 +75,7 @@ impl Animator {
         for ani in self.active_animations.iter_mut() {
             ani.set_dimension(win_rect);
             ani.init();
+            let _ = ani.load_preset_list();
         }
     }
 
@@ -284,6 +291,11 @@ impl Animator {
                 if let Some(animator) = self.active_animations.get_mut(index) {
                     ui.add(egui::Separator::default().spacing(4.0));
                     animator.control_ui(ui, &self.modulators);
+                    ui.separator();
+                    if let Err(err) = animator.preset_ui(ui) {
+                        self.logger
+                            .log(format!("Preset error: {err}"), Severity::Error);
+                    }
                 }
             } else {
                 ui.label(egui::RichText::new("SELECT A LAYER"));

@@ -8,24 +8,30 @@ use crate::{
 use nannou_egui::egui;
 use serde::{Deserialize, Serialize};
 
+fn default_mod_amount() -> f32 {
+    1.0
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ModulatedParam {
     value: f32,
-    #[serde(skip_serializing)]
+    #[serde(skip)]
     pub modulated_value: f32,
-    #[serde(skip_serializing)]
+    #[serde(default)]
     pub default_value: f32,
+    #[serde(skip)]
     pub lower: f32,
+    #[serde(skip)]
     pub upper: f32,
-    #[serde(skip_serializing)]
+    #[serde(default)]
     pub display_text: String,
-    #[serde(skip_serializing)]
+    #[serde(default)]
     pub modulation_active: bool,
-    #[serde(skip_serializing)]
+    #[serde(skip)]
     pub ghost_value: Option<f32>,
     // unique id for routing and persistence
     pub identifier: String,
-    #[serde(skip_serializing)]
+    #[serde(default = "default_mod_amount")]
     pub mod_amount: f32,
     pub modulator_index: usize,
 }
@@ -149,4 +155,3 @@ impl ModulatedParam {
         changed
     }
 }
-

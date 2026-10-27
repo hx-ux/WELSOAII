@@ -6,11 +6,17 @@ use crate::ui::icons::ICON_REFRESH;
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, PartialOrd)]
 pub struct ConstantParam<T> {
     pub value: T,
+    #[serde(skip)]
     pub default: T,
+    #[serde(skip)]
     pub lower: T,
+    #[serde(skip)]
     pub upper: T,
+    #[serde(skip)]
     display_text: String,
+    #[serde(skip)]
     pub identifier: String,
+    #[serde(skip)]
     pub steps: Option<f32>,
 }
 

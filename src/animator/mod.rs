@@ -1,8 +1,11 @@
 use crate::{
-    animator::animation_type::AnimationType, modulator::Modulator, parameters::ModulatedParam,
+    animator::animation_type::{AnimationType, UpdateBehaviour},
+    modulator::Modulator,
+    parameters::ModulatedParam,
+    preset::PresetState,
     timecode::TimeCode,
+    utils::FileManager,
 };
-use anyhow::Result;
 use nannou::prelude::*;
 use nannou_egui::egui;
 
@@ -57,11 +60,80 @@ pub trait AnimatorSettings {
         }
     }
 
-    #[allow(dead_code)]
-    fn snapshot(&mut self, name: &str) -> Result<()> {
+    fn set_visibility(&mut self, state: bool);
+    fn get_visibility(&self) -> bool;
+
+    fn preset_state(&self) -> &PresetState;
+    fn preset_state_mut(&mut self) -> &mut PresetState;
+    fn to_json(&self) -> anyhow::Result<String>;
+    fn apply_json(&mut self, json: &str) -> anyhow::Result<()>;
+
+    fn save_preset(&mut self) -> anyhow::Result<()> {
+        let raw_name = self.preset_state().preset_save_name.trim();
+        if !raw_name.is_empty() {
+            let filename = if raw_name.ends_with(".json") {
+                raw_name.to_string()
+            } else {
+                format!("{raw_name}.json")
+            };
+            let mut path = FileManager::preset_path(self.animation_type())?;
+            path.push(&filename);
+            std::fs::write(path, self.to_json()?)?;
+
+            self.load_preset_list()?;
+            self.preset_state_mut().selected_presets = filename;
+        }
+
         Ok(())
     }
 
-    fn set_visibility(&mut self, state: bool);
-    fn get_visibility(&self) -> bool;
+    fn load_preset_list(&mut self) -> anyhow::Result<()> {
+        let dir = FileManager::preset_path(self.animation_type())?;
+        let mut names = Vec::new();
+        if dir.is_dir() {
+            for e in std::fs::read_dir(dir)? {
+                let path = e?.path();
+                if path.extension().and_then(|ext| ext.to_str()) == Some("json")
+                    && let Some(name) = path.file_name()
+                {
+                    names.push(name.to_string_lossy().into_owned());
+                }
+            }
+        }
+        names.sort();
+
+        let st = self.preset_state_mut();
+        if !names.contains(&st.selected_presets) {
+            st.selected_presets = names.first().cloned().unwrap_or_default();
+        }
+        st.available_presets = names;
+        Ok(())
+    }
+
+    fn load_preset(&mut self) -> anyhow::Result<()> {
+        let selected = &self.preset_state().selected_presets;
+        if !selected.is_empty() {
+            let mut path = FileManager::preset_path(self.animation_type())?;
+            path.push(selected);
+            let json = std::fs::read_to_string(path)?;
+            self.apply_json(&json)?
+        }
+
+        Ok(())
+    }
+
+    fn preset_ui(&mut self, ui: &mut egui::Ui) -> anyhow::Result<()> {
+        match self.preset_state_mut().ui(ui) {
+            UpdateBehaviour::None => {}
+            UpdateBehaviour::NeedsReset => {}
+            UpdateBehaviour::HotUpdate => {}
+            UpdateBehaviour::LoadPreset => {
+                self.load_preset()?;
+            }
+            UpdateBehaviour::SavePresets => {
+                self.save_preset()?;
+            }
+        }
+        Ok(())
+    }
 }
