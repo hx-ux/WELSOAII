@@ -50,6 +50,8 @@ fn model(app: &App) -> Model {
         .view(view)
         .key_pressed(key_pressed)
         .primary()
+        // TODO add Settings
+        .always_on_top(false)
         .build();
     logger.log("Application started", Severity::Info);
 
@@ -79,11 +81,13 @@ fn model(app: &App) -> Model {
 }
 
 fn update(app: &App, model: &mut Model) {
-    let win_rect = app.window_rect();
+    let win_rect: Rect = app.window_rect();
 
     let now_secs = app.time() as f64;
     let delta_secs = app.time_delta();
-    model.performance_view.on_new_frame(now_secs, delta_secs);
+    model
+        .performance_view
+        .on_new_frame(app, model.window, now_secs, delta_secs);
 
     if model.global_settings.app_mode == AppMode::Edit {
         let ctx = app.egui_for_window(model.window);
