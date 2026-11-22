@@ -256,6 +256,8 @@ impl AnimatedObject for ScanLineAnimator {
                     self.position.x = right_bound;
                 }
             }
+            ScanLineModes::PrismLattice => todo!(),
+            ScanLineModes::MirrorClash => todo!(),
         }
     }
     fn draw(&self, draw: &Draw) {
