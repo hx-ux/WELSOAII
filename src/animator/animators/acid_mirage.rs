@@ -211,6 +211,10 @@ impl AnimatorSettings for AcidMirageSettings {
     fn get_visibility(&self) -> bool {
         self.visible
     }
+
+    fn to_json_value(&self) -> serde_json::Value {
+        serde_json::to_value(self).unwrap_or(serde_json::Value::Null)
+    }
 }
 
 pub struct MirageSerpent {
@@ -357,23 +361,62 @@ impl AnimatedObject for MirageSerpent {
             })
             .collect();
 
+        let head_oklch = Oklcha::from(self.color);
+        let tail_oklch = Oklcha::from(self.twin_color);
+
+        let colored_pts: Vec<(Point2, Color)> = trail_pts
+            .iter()
+            .enumerate()
+            .map(|(i, &p)| {
+                let frac = i as f32 / steps as f32;
+                let mut mixed = Srgba::from(head_oklch.mix(&tail_oklch, frac));
+                // Smoothly taper tail alpha while keeping head vivid
+                mixed.alpha *= (1.0 - frac * 0.72).clamp(0.15, 1.0);
+                (p, Color::from(mixed))
+            })
+            .collect();
+
         draw.polyline()
             .weight(self.ribbon_width)
-            .color(self.color)
-            .points(trail_pts.iter().copied());
+            .join_round()
+            .caps_round()
+            .points_colored(colored_pts);
 
         // Mirror
         if self.mirror_symmetry {
-            let mirror_pts: Vec<Point2> = trail_pts.iter().map(|&p| pt2(-p.x, -p.y)).collect();
+            let mirror_pts: Vec<(Point2, Color)> = trail_pts
+                .iter()
+                .enumerate()
+                .map(|(i, &p)| {
+                    let frac = i as f32 / steps as f32;
+                    let mut mixed = Srgba::from(tail_oklch.mix(&head_oklch, frac));
+                    mixed.alpha *= (1.0 - frac * 0.75).clamp(0.15, 1.0);
+                    (pt2(-p.x, -p.y), Color::from(mixed))
+                })
+                .collect();
             draw.polyline()
                 .weight((self.ribbon_width * 0.85).max(0.8))
-                .color(self.color)
-                .points(mirror_pts);
+                .join_round()
+                .caps_round()
+                .points_colored(mirror_pts);
         }
     }
 
     fn shape(&self) -> ObjectShape {
-        ObjectShape::Circle(self.head_pos, self.active_radius)
+        let idx_norm = self.index as f32 / self.total.max(1) as f32;
+        let steps = self.trail_steps.clamp(4, 24);
+        let mut pts: Vec<Point2> = (0..=steps)
+            .map(|i| {
+                let frac = i as f32 / steps as f32;
+                let sample_t = self.phase - frac * self.tail_span;
+                self.sample_trajectory(sample_t, idx_norm)
+            })
+            .collect();
+        if self.mirror_symmetry {
+            let mirror: Vec<Point2> = pts.iter().rev().map(|&p| pt2(-p.x, -p.y)).collect();
+            pts.extend(mirror);
+        }
+        ObjectShape::Polyline(pts, self.active_radius * 0.5)
     }
 
     fn color(&self) -> Srgba {

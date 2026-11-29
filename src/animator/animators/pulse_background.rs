@@ -168,6 +168,10 @@ impl AnimatorSettings for PulseBackgroundSettings {
     fn get_visibility(&self) -> bool {
         self.visible
     }
+
+    fn to_json_value(&self) -> serde_json::Value {
+        serde_json::to_value(self).unwrap_or(serde_json::Value::Null)
+    }
 }
 
 pub struct PulseBackgroundAnimator {
@@ -207,6 +211,61 @@ impl PulseBackgroundAnimator {
         let scale = self.ring_spread * (1.0 + self.index as f32 * 0.3);
         (self.current_size_w * scale, self.current_size_h * scale)
     }
+
+    fn outline_points(&self, circle_segments: usize) -> Vec<Point2> {
+        let cx = 0.0;
+        let cy = 0.0;
+        let (ring_size_w, ring_size_h) = self.ring_size();
+        let ring_rotation = self.rotation * (self.index as f32 + 1.0) * 0.15;
+        let cos_r = ring_rotation.cos();
+        let sin_r = ring_rotation.sin();
+        let rotate = |p: Point2| -> Point2 {
+            let dx = p.x - cx;
+            let dy = p.y - cy;
+            pt2(cx + dx * cos_r - dy * sin_r, cy + dx * sin_r + dy * cos_r)
+        };
+
+        match self.shape {
+            PulseShape::Square => {
+                let hw = ring_size_w * 0.5;
+                let hh = ring_size_h * 0.5;
+                [
+                    pt2(cx - hw, cy - hh),
+                    pt2(cx + hw, cy - hh),
+                    pt2(cx + hw, cy + hh),
+                    pt2(cx - hw, cy + hh),
+                    pt2(cx - hw, cy - hh),
+                ]
+                .iter()
+                .map(|&p| rotate(p))
+                .collect()
+            }
+            PulseShape::Circle => {
+                let rx = ring_size_w * 0.5;
+                let ry = ring_size_h * 0.5;
+                (0..=circle_segments)
+                    .map(|i| {
+                        let angle = i as f32 / circle_segments as f32 * std::f32::consts::TAU;
+                        rotate(pt2(cx + rx * angle.cos(), cy + ry * angle.sin()))
+                    })
+                    .collect()
+            }
+            PulseShape::Diamond => {
+                let hw = ring_size_w * 0.5;
+                let hh = ring_size_h * 0.5;
+                [
+                    pt2(cx, cy + hh),
+                    pt2(cx + hw, cy),
+                    pt2(cx, cy - hh),
+                    pt2(cx - hw, cy),
+                    pt2(cx, cy + hh),
+                ]
+                .iter()
+                .map(|&p| rotate(p))
+                .collect()
+            }
+        }
+    }
 }
 
 impl AnimatedObject for PulseBackgroundAnimator {
@@ -235,77 +294,20 @@ impl AnimatedObject for PulseBackgroundAnimator {
     }
 
     fn draw(&self, draw: &Draw) {
-        let cx = 0.0;
-        let cy = 0.0;
-
-        let (ring_size_w, ring_size_h) = self.ring_size();
-        let ring_color = self.color;
-        let ring_rotation = self.rotation * (self.index as f32 + 1.0) * 0.15;
-
-        let cos_r = ring_rotation.cos();
-        let sin_r = ring_rotation.sin();
-        let rotate = |p: Point2| -> Point2 {
-            let dx = p.x - cx;
-            let dy = p.y - cy;
-            pt2(cx + dx * cos_r - dy * sin_r, cy + dx * sin_r + dy * cos_r)
-        };
-
-        match self.shape {
-            PulseShape::Square => {
-                let hw = ring_size_w * 0.5;
-                let hh = ring_size_h * 0.5;
-                let pts: Vec<Point2> = [
-                    pt2(cx - hw, cy - hh),
-                    pt2(cx + hw, cy - hh),
-                    pt2(cx + hw, cy + hh),
-                    pt2(cx - hw, cy + hh),
-                    pt2(cx - hw, cy - hh),
-                ]
-                .iter()
-                .map(|&p| rotate(p))
-                .collect();
-                if self.visible {
-                    draw.polyline().weight(2.0).color(ring_color).points(pts);
-                }
-            }
-            PulseShape::Circle => {
-                let segments = 64usize;
-                let rx = ring_size_w * 0.5;
-                let ry = ring_size_h * 0.5;
-                let mut pts: Vec<Point2> = (0..=segments)
-                    .map(|i| {
-                        let angle = i as f32 / segments as f32 * std::f32::consts::TAU;
-                        rotate(pt2(cx + rx * angle.cos(), cy + ry * angle.sin()))
-                    })
-                    .collect();
-                pts.push(pts[0]);
-                if self.visible {
-                    draw.polyline().weight(2.0).color(ring_color).points(pts);
-                }
-            }
-            PulseShape::Diamond => {
-                let hw = ring_size_w * 0.5;
-                let hh = ring_size_h * 0.5;
-                let pts: Vec<Point2> = [
-                    pt2(cx, cy + hh),
-                    pt2(cx + hw, cy),
-                    pt2(cx, cy - hh),
-                    pt2(cx - hw, cy),
-                    pt2(cx, cy + hh),
-                ]
-                .iter()
-                .map(|&p| rotate(p))
-                .collect();
-                if self.visible {
-                    draw.polyline().weight(2.0).color(ring_color).points(pts);
-                }
-            }
+        if !self.visible {
+            return;
         }
+        let pts = self.outline_points(64);
+        draw.polyline()
+            .weight(2.2)
+            .join_round()
+            .caps_round()
+            .color(self.color)
+            .points(pts);
     }
 
     fn shape(&self) -> ObjectShape {
-        let (ring_size_w, ring_size_h) = self.ring_size();
-        ObjectShape::Rect(Rect::from_w_h(ring_size_w, ring_size_h))
+        ObjectShape::Polyline(self.outline_points(24), 8.0)
     }
 
     fn color(&self) -> Srgba {

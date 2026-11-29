@@ -24,9 +24,15 @@ impl GridCell {
         self.display_color = Srgba::rgba_u8(0, 0, 0, 0);
     }
 
+    /// Clamps HDR emissive values (> 1.0) into 0.0..=1.0 for WLED DDP hardware transmission.
     pub fn get_send_color(&self) -> Srgba {
         if self.is_active {
-            return self.display_color;
+            return Srgba::new(
+                self.display_color.red.clamp(0.0, 1.0),
+                self.display_color.green.clamp(0.0, 1.0),
+                self.display_color.blue.clamp(0.0, 1.0),
+                self.display_color.alpha.clamp(0.0, 1.0),
+            );
         }
         Srgba::rgba_u8(0, 0, 0, 0)
     }

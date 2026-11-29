@@ -150,6 +150,10 @@ impl AnimatorSettings for BouncingBallSettings {
     fn get_visibility(&self) -> bool {
         self.visible
     }
+
+    fn to_json_value(&self) -> serde_json::Value {
+        serde_json::to_value(self).unwrap_or(serde_json::Value::Null)
+    }
 }
 
 pub struct BouncingBallAnimator {

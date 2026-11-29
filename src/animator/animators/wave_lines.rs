@@ -196,6 +196,10 @@ impl AnimatorSettings for WaveLinesSettings {
     fn get_visibility(&self) -> bool {
         self.visible
     }
+
+    fn to_json_value(&self) -> serde_json::Value {
+        serde_json::to_value(self).unwrap_or(serde_json::Value::Null)
+    }
 }
 
 pub struct WaveLine {
@@ -247,6 +251,36 @@ impl WaveLine {
         let spacing = self.width / self.total_lines as f32;
         -self.width / 2.0 + spacing * (self.index as f32 + 0.5)
     }
+    fn sample_points(&self, y_steps: i32) -> Vec<Point2> {
+        let y_min = -self.height / 2.0;
+        let y_max = self.height / 2.0;
+        let base_x = self.base_x();
+        let harm = self.harmonic.max(1) as f32;
+
+        (0..=y_steps)
+            .map(|i| {
+                let t = i as f32 / y_steps as f32;
+                let y = y_min + (y_max - y_min) * t;
+
+                let decay_t = if self.decay < 1.0 {
+                    let edge = 0.15;
+                    let lower = smoothstep(0.0, edge, t);
+                    let upper = smoothstep(1.0, 1.0 - edge, t);
+                    lower * upper
+                } else {
+                    1.0
+                };
+                let decay_env = 1.0 - (1.0 - decay_t) * (1.0 - self.decay);
+                let phase_offset = self.phase + self.phase_spread * self.index as f32;
+                let x_v = (y * self.frequency * harm + phase_offset).sin()
+                    * self.amplitude_current
+                    * decay_env;
+                let x_h = (y * phase_offset * 0.5).cos() * self.h_amplitude;
+
+                pt2(base_x + x_v + x_h, y)
+            })
+            .collect()
+    }
 }
 
 impl AnimatedObject for WaveLine {
@@ -259,54 +293,30 @@ impl AnimatedObject for WaveLine {
     }
 
     fn draw(&self, draw: &Draw) {
-        let y_steps = 32.max((self.height / 20.0) as i32);
-        let y_min = -self.height / 2.0;
-        let y_max = self.height / 2.0;
-        let base_x = self.base_x();
-        let harm = self.harmonic.max(1) as f32;
+        if !self.visible {
+            return;
+        }
+        let y_steps = 36.max((self.height / 18.0) as i32);
+        let pts = self.sample_points(y_steps);
+        let base_oklch = Oklcha::from(self.color);
 
-        let points = (0..=y_steps).map(|i| {
-            let t = i as f32 / y_steps as f32;
-            let y = y_min + (y_max - y_min) * t;
-
-            // Edge decay envelope — amplitude tapers off at top and bottom
-            let decay_t = if self.decay < 1.0 {
-                // smoothstep at edges
-                let edge = 0.15;
-                let lower = smoothstep(0.0, edge, t);
-                let upper = smoothstep(1.0, 1.0 - edge, t);
-                lower * upper
-            } else {
-                1.0
-            };
-            let decay_env = 1.0 - (1.0 - decay_t) * (1.0 - self.decay);
-            let phase_offset = self.phase + self.phase_spread * self.index as f32;
-            // Primary vertical wave (with harmonic multiplier)
-            let x_v = (y * self.frequency * harm + phase_offset).sin()
-                * self.amplitude_current
-                * decay_env;
-            // Secondary horizontal / Lissajous axis
-            let x_h = (y * phase_offset * 0.5).cos() * self.h_amplitude;
-
-            pt2(base_x + x_v + x_h, y)
+        let colored_points = pts.into_iter().enumerate().map(|(i, p)| {
+            let t = i as f32 / y_steps.max(1) as f32;
+            let hue_wave = (t * TAU + self.phase * 0.35).sin() * 22.0;
+            let mut c = base_oklch;
+            c.hue = (c.hue + hue_wave).rem_euclid(360.0);
+            (p, Color::from(Srgba::from(c)))
         });
 
-        if self.visible {
-            draw.polyline()
-                .weight(self.thickness)
-                .color(self.color)
-                .points(points);
-        }
+        draw.polyline()
+            .weight(self.thickness)
+            .join_round()
+            .caps_round()
+            .points_colored(colored_points);
     }
 
     fn shape(&self) -> ObjectShape {
-        let half_w = self.amplitude_current.abs() + self.h_amplitude.abs() + self.thickness * 0.5;
-        ObjectShape::Rect(Rect::from_x_y_w_h(
-            self.base_x(),
-            0.0,
-            half_w * 2.0,
-            self.height,
-        ))
+        ObjectShape::Polyline(self.sample_points(20), self.thickness.max(4.0))
     }
 
     fn color(&self) -> Srgba {

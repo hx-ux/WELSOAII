@@ -179,6 +179,10 @@ impl AnimatorSettings for QuantumTunnelSettings {
     fn get_visibility(&self) -> bool {
         self.visible
     }
+
+    fn to_json_value(&self) -> serde_json::Value {
+        serde_json::to_value(self).unwrap_or(serde_json::Value::Null)
+    }
 }
 
 pub struct QuantumTunnelAnimator {
@@ -259,7 +263,11 @@ impl AnimatedObject for QuantumTunnelAnimator {
     fn shape(&self) -> ObjectShape {
         let z_normalized = self.current_z / self.depth;
         let size = (1.0 - z_normalized).powi(2) * 400.0;
-        ObjectShape::Circle(self.position, size)
+        let mut line_weight = self.line_weight;
+        if self.r_weight {
+            line_weight = z_normalized * self.line_weight * 2.0;
+        }
+        ObjectShape::Ring(self.position, size, line_weight.max(6.0))
     }
 
     fn color(&self) -> Srgba {

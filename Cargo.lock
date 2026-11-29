@@ -6463,6 +6463,7 @@ name = "welosaII"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "bevy",
  "chrono",
  "ddp-rs",
  "dirs",

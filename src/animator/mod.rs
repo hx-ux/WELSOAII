@@ -8,13 +8,19 @@ use nannou::prelude::*;
 pub mod animation_type;
 #[allow(clippy::module_inception)]
 pub mod animator;
-mod animators;
+pub mod animators;
 
 pub use animator::Animator;
 
 pub enum ObjectShape {
+    /// Filled circle: `(center, radius)`
     Circle(Vec2, f32),
+    /// Hollow ring: `(center, radius, stroke_thickness)`
+    Ring(Vec2, f32, f32),
+    /// Axis-aligned rectangle
     Rect(Rect),
+    /// Stroked polyline segments: `(points, stroke_thickness)`
+    Polyline(Vec<Vec2>, f32),
 }
 
 pub trait AnimatedObject {
@@ -63,4 +69,8 @@ pub trait AnimatorSettings: Send + Sync {
 
     fn set_visibility(&mut self, state: bool);
     fn get_visibility(&self) -> bool;
+
+    fn to_json_value(&self) -> serde_json::Value {
+        serde_json::Value::Null
+    }
 }
