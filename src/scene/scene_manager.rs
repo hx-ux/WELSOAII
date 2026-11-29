@@ -4,10 +4,9 @@ use crate::{
         animation_type::AnimationType,
         animator::LayerRenderConfig,
         animators::{
-            acid_mirage::AcidMirageSettings, bevy_shader_swarm::BevyShaderSwarmSettings,
-            bouncing_ball::BouncingBallSettings, pulse_background::PulseBackgroundSettings,
-            quantum_tunnel::QuantumTunnelSettings, scan_line::ScanLineSettings,
-            wave_lines::WaveLinesSettings,
+            acid_mirage::AcidMirageSettings, bouncing_ball::BouncingBallSettings,
+            pulse_background::PulseBackgroundSettings, quantum_tunnel::QuantumTunnelSettings,
+            scan_line::ScanLineSettings, wave_lines::WaveLinesSettings,
         },
     },
     bevy_fx::BevyFxSettings,
@@ -85,11 +84,7 @@ impl SceneManager {
             .enumerate()
             .map(|(idx, layer)| SavedLayerPreset {
                 animation_type: layer.animation_type(),
-                render_config: animator
-                    .layer_configs
-                    .get(idx)
-                    .copied()
-                    .unwrap_or_default(),
+                render_config: animator.layer_configs.get(idx).copied().unwrap_or_default(),
                 settings: layer.to_json_value(),
             })
             .collect();
@@ -110,10 +105,7 @@ impl SceneManager {
         nannou::io::save_to_json(&path, &preset)
             .with_context(|| format!("Failed to save scene preset to {:?}", path))?;
         self.refresh_presets();
-        logger.log(
-            format!("Saved scene preset to {:?}", path),
-            Severity::Info,
-        );
+        logger.log(format!("Saved scene preset to {:?}", path), Severity::Info);
         Ok(path)
     }
 
@@ -162,9 +154,10 @@ impl SceneManager {
                 AnimationType::AcidMirage => serde_json::from_value(saved.settings)
                     .map(|s: AcidMirageSettings| Box::new(s) as Box<dyn AnimatorSettings>)
                     .unwrap_or_else(|_| Box::new(AcidMirageSettings::new(win_rect))),
-                AnimationType::BevyShaderSwarm => serde_json::from_value(saved.settings)
-                    .map(|s: BevyShaderSwarmSettings| Box::new(s) as Box<dyn AnimatorSettings>)
-                    .unwrap_or_else(|_| Box::new(BevyShaderSwarmSettings::new(win_rect))),
+                // AnimationType::BevyShaderSwarm => serde_json::from_value(saved.settings)
+                //     .map(|s: BevyShaderSwarmSettings| Box::new(s) as Box<dyn AnimatorSettings>)
+                //     .unwrap_or_else(|_| Box::new(BevyShaderSwarmSettings::new(win_rect))),
+                AnimationType::BevyShaderSwarm => todo!(),
             };
             layer.set_dimension(win_rect);
             layer.init();

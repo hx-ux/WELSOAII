@@ -3,10 +3,9 @@ use crate::{
         AnimatorSettings, ObjectShape,
         animation_type::{AnimationType, LayerBlendMode, LayerPolygonMode},
         animators::{
-            acid_mirage::AcidMirageSettings, bevy_shader_swarm::BevyShaderSwarmSettings,
-            bouncing_ball::BouncingBallSettings, pulse_background::PulseBackgroundSettings,
-            quantum_tunnel::QuantumTunnelSettings, scan_line::ScanLineSettings,
-            wave_lines::WaveLinesSettings,
+            acid_mirage::AcidMirageSettings, bouncing_ball::BouncingBallSettings,
+            pulse_background::PulseBackgroundSettings, quantum_tunnel::QuantumTunnelSettings,
+            scan_line::ScanLineSettings, wave_lines::WaveLinesSettings,
         },
     },
     modulator::{Modulator, wave_modulator::WaveModulator},
@@ -79,7 +78,7 @@ impl Animator {
             AnimationType::WaveLines => Box::new(WaveLinesSettings::new(win_rect)),
             AnimationType::QuantumTunnel => Box::new(QuantumTunnelSettings::new(win_rect)),
             AnimationType::AcidMirage => Box::new(AcidMirageSettings::new(win_rect)),
-            AnimationType::BevyShaderSwarm => Box::new(BevyShaderSwarmSettings::new(win_rect)),
+            AnimationType::BevyShaderSwarm => todo!(),
         };
 
         let default_blend = match animation_type {
@@ -211,8 +210,7 @@ impl Animator {
                             }
                             ObjectShape::Ring(pos, radius, thickness) => {
                                 let cell_center = cell.rect.xy();
-                                let cell_half_diag =
-                                    0.5 * (cell.rect.w().hypot(cell.rect.h()));
+                                let cell_half_diag = 0.5 * (cell.rect.w().hypot(cell.rect.h()));
                                 let dist = pos.distance(cell_center);
                                 let band = thickness * 0.5 + cell_half_diag * 0.75;
                                 (dist - radius).abs() <= band
