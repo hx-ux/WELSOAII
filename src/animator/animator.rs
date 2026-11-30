@@ -56,6 +56,7 @@ impl Animator {
             AnimationType::ScanLine => Box::new(ScanLineSettings::new(win_rect)),
             AnimationType::WaveLines => Box::new(WaveLinesSettings::new(win_rect)),
             AnimationType::QuantumTunnel => Box::new(QuantumTunnelSettings::new(win_rect)),
+            AnimationType::AcidMirage => todo!(),
         };
 
         animator.init();

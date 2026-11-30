@@ -33,8 +33,6 @@ pub enum AnimationType {
     QuantumTunnel = 4,
     #[strum(to_string = "Acid Mirage")]
     AcidMirage = 5,
-    #[strum(to_string = "Strobe")]
-    Strobe = 5,
 }
 
 /// GPU & WLED grid blend modes powered by Bevy/wgpu render pipelines.
@@ -138,12 +136,9 @@ impl LayerBlendMode {
                 (db + s_b).clamp(0.0, 1.0),
                 (da + sa).clamp(0.0, 1.0),
             ),
-            LayerBlendMode::Lightest => Srgba::new(
-                dr.max(s_r),
-                dg.max(s_g),
-                db.max(s_b),
-                da.max(sa),
-            ),
+            LayerBlendMode::Lightest => {
+                Srgba::new(dr.max(s_r), dg.max(s_g), db.max(s_b), da.max(sa))
+            }
             LayerBlendMode::Screen => Srgba::new(
                 (s_r + dr * (1.0 - s_r)).clamp(0.0, 1.0),
                 (s_g + dg * (1.0 - s_g)).clamp(0.0, 1.0),

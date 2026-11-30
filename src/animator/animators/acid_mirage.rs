@@ -211,6 +211,18 @@ impl AnimatorSettings for AcidMirageSettings {
     fn get_visibility(&self) -> bool {
         self.visible
     }
+
+    fn get_trail_persistence(&self) -> f32 {
+        todo!()
+    }
+
+    fn trails(&self) -> &crate::animator::LayerTrailState {
+        todo!()
+    }
+
+    fn trails_mut(&mut self) -> &mut crate::animator::LayerTrailState {
+        todo!()
+    }
 }
 
 pub struct MirageSerpent {
