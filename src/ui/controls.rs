@@ -47,7 +47,7 @@ impl<'a> egui::Widget for GhostValueSlider<'a> {
         };
         value_frac = value_frac.clamp(0.0, 1.0);
 
-        let track_rect = base_rect.shrink(20.00);
+        let track_width = base_rect.width().max(1.0);
 
         // Drag logic
         if response.dragged() {
