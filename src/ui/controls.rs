@@ -47,13 +47,12 @@ impl<'a> egui::Widget for GhostValueSlider<'a> {
         };
         value_frac = value_frac.clamp(0.0, 1.0);
 
-        let track_rect = base_rect.shrink(20.00);
+        let track_width = base_rect.width().max(1.0);
 
         // Drag logic
         if response.dragged() {
-            let delta = ui.input(|i| i.pointer.delta().x / track_rect.width());
-            value_frac += delta;
-            value_frac = value_frac.clamp(0.0, 1.0);
+            let delta = ui.input(|i| i.pointer.delta().x / track_width);
+            value_frac = (value_frac + delta).clamp(0.0, 1.0);
             *self.value = min + value_frac * range_size;
             response.mark_changed();
         }
@@ -62,8 +61,11 @@ impl<'a> egui::Widget for GhostValueSlider<'a> {
         let rounding = egui::CornerRadius::from(base_rect.height() / 2.0);
 
         if let Some(ghost_val) = self.ghost_value {
-            let ghost_frac = (ghost_val - min) / range_size;
-            let ghost_frac = ghost_frac.clamp(0.0, 1.0);
+            let ghost_frac = if range_size.abs() > f32::EPSILON {
+                ((ghost_val - min) / range_size).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
 
             let ghost_fill_rect = egui::Rect::from_min_size(
                 base_rect.left_top(),
@@ -71,13 +73,6 @@ impl<'a> egui::Widget for GhostValueSlider<'a> {
             );
 
             painter.rect_filled(ghost_fill_rect, rounding, custom_colors::SLIDER_GHOST_FILL);
-
-            // let base_fill_rect = egui::Rect::from_min_size(
-            //     base_rect.left_top(),
-            //     egui::vec2(value_frac * base_rect.width(), base_rect.height() / 2.00),
-            // );
-            // // second indicatior for its value
-            // painter.rect_filled(base_fill_rect, rounding, Color32::from_rgb(255, 0, 0));
         }
 
         response

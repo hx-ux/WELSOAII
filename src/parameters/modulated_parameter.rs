@@ -8,25 +8,30 @@ use crate::{
 use nannou::prelude::egui;
 use serde::{Deserialize, Serialize};
 
+fn default_mod_amount() -> f32 {
+    1.0
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ModulatedParam {
     value: f32,
-    #[serde(skip_serializing)]
+    #[serde(skip)]
     pub modulated_value: f32,
-    #[serde(skip_serializing)]
+    #[serde(default)]
     pub default_value: f32,
     pub lower: f32,
     pub upper: f32,
-    #[serde(skip_serializing)]
+    #[serde(default)]
     pub display_text: String,
-    #[serde(skip_serializing)]
+    #[serde(default)]
     pub modulation_active: bool,
-    #[serde(skip_serializing)]
+    #[serde(skip)]
     pub ghost_value: Option<f32>,
     // unique id for routing and persistence
     pub identifier: String,
-    #[serde(skip_serializing)]
+    #[serde(default = "default_mod_amount")]
     pub mod_amount: f32,
+    #[serde(default)]
     pub modulator_index: usize,
 }
 
@@ -61,15 +66,13 @@ impl ModulatedParam {
         if self.modulation_active
             && let Some(mod_matrix) = modulators.get(self.modulator_index)
         {
-            let mod_factor = mod_matrix.modulated_value(beat_pos, self.mod_amount);
-            // Apply the local mod_amount just to the modulation depth (difference from 1.0)
-            let speed = self.value * mod_factor;
-            self.ghost_value = Some(speed);
-            self.modulated_value = speed;
-
-            // Optional Override to set the modulation span between 0 to 1
-            // self.ghost_value = Some(speed.clamp(self.range.0, self.range.1));
-            // self.modulated_value = speed.clamp(self.range.0, self.range.1);
+            let mod_offset = mod_matrix.modulated_value(beat_pos, self.mod_amount);
+            let full_range = self.upper - self.lower;
+            let modulated = (self.value + mod_offset * full_range).clamp(self.lower, self.upper);
+            self.ghost_value = Some(modulated);
+            self.modulated_value = modulated;
+        } else {
+            self.ghost_value = None;
         }
     }
 
@@ -100,7 +103,7 @@ impl ModulatedParam {
                         .add(egui::Slider::new(&mut self.value, self.lower..=self.upper))
                         .changed();
 
-                    if self.ghost_value.is_some() {
+                    if self.modulation_active && self.ghost_value.is_some() {
                         changed |= ui
                             .add(GhostValueSlider::new(
                                 &mut self.value,
@@ -118,15 +121,20 @@ impl ModulatedParam {
                 }
                 if ui.button(mod_desc).clicked() {
                     self.modulation_active = !self.modulation_active;
+                    if !self.modulation_active {
+                        self.ghost_value = None;
+                    }
                     changed = true;
                 }
 
-                if self.ghost_value.is_some() {
-                    ui.add(
-                        egui::DragValue::new(&mut self.mod_amount)
-                            .speed(0.1)
-                            .range(0.000..=1.000),
-                    );
+                if self.modulation_active {
+                    changed |= ui
+                        .add(
+                            egui::DragValue::new(&mut self.mod_amount)
+                                .speed(0.05)
+                                .range(0.0..=1.0),
+                        )
+                        .changed();
 
                     ui.label("LFO:");
                     ui.horizontal(|ui| {
@@ -136,6 +144,7 @@ impl ModulatedParam {
                                 for index in 0..modulators.len() {
                                     if ui.button(index.to_string()).clicked() {
                                         self.modulator_index = index;
+                                        changed = true;
                                         ui.close();
                                     }
                                 }

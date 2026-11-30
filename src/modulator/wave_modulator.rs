@@ -1,5 +1,5 @@
 use egui_plot::{Line, Plot, PlotPoints, Points};
-use nannou::prelude::egui::{self, Color32};
+use nannou::prelude::egui;
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
 use strum_macros::{Display, EnumIter};
@@ -7,6 +7,16 @@ use strum_macros::{Display, EnumIter};
 use crate::modulator::Modulator;
 use crate::modulator::polarity::Polarity;
 use crate::parameters::ConstantParam;
+use crate::ui::icons::lfo_wave_icon;
+use crate::ui::style_definitions::custom_colors;
+
+const BEAT_RATES: &[(&str, f32)] = &[
+    ("1/8", 0.125),
+    ("1/4", 0.25),
+    ("1/2", 0.5),
+    ("1", 1.0),
+    ("2", 2.0),
+];
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, Display, EnumIter)]
 pub enum LfoWave {
@@ -43,7 +53,7 @@ impl WaveModulator {
             amount_type: Polarity::Plus,
             wave: LfoWave::default(),
             freq_mul: 1.0,
-            skew: ConstantParam::new(0.0, 0.0, 1.0, "Skew", "skew"),
+            skew: ConstantParam::new(0.0, -2.0, 2.0, "Skew", "skew"),
             enabled: true,
             index,
         }
@@ -105,16 +115,20 @@ impl Modulator for WaveModulator {
 
         ui.vertical(|ui| {
             egui::ComboBox::from_id_salt(format!("Wave {}", self.index))
-                .selected_text(self.wave.to_string())
+                .selected_text(format!("{} {}", lfo_wave_icon(self.wave), self.wave))
                 .show_ui(ui, |ui| {
                     for w in LfoWave::iter() {
-                        ui.selectable_value(&mut self.wave, w, format!("{}", w));
+                        ui.selectable_value(
+                            &mut self.wave,
+                            w,
+                            format!("{} {}", lfo_wave_icon(w), w),
+                        );
                     }
                 });
 
             const N: usize = 128;
 
-            let accent = Color32::from_rgb(0, 100, 255);
+            let accent = custom_colors::ACCENT;
 
             let samples: Vec<[f64; 2]> = (0..=N)
                 .map(|i| {
@@ -163,12 +177,21 @@ impl Modulator for WaveModulator {
                     plot_ui.points(handle);
                 });
 
-            ui.horizontal_wrapped(|ui| {
-                ui.add(
-                    egui::Slider::new(&mut self.freq_mul, 0.5..=2.0)
-                        .text("Rate (x beat)")
-                        .step_by(0.5),
-                );
+            let current_rate_label = BEAT_RATES
+                .iter()
+                .find(|(_, val)| (*val - self.freq_mul).abs() < f32::EPSILON)
+                .map(|(label, _)| *label)
+                .unwrap_or("1");
+
+            ui.horizontal(|ui| {
+                ui.label("Rate (x beat)");
+                egui::ComboBox::from_id_salt(format!("Rate {}", self.index))
+                    .selected_text(current_rate_label)
+                    .show_ui(ui, |ui| {
+                        for &(label, val) in BEAT_RATES {
+                            ui.selectable_value(&mut self.freq_mul, val, label);
+                        }
+                    });
             });
 
             self.amount.slider_ui(ui);
@@ -185,13 +208,11 @@ impl Modulator for WaveModulator {
 
     fn modulated_value(&self, beat_pos: f32, amount: f32) -> f32 {
         if !self.enabled {
-            return 1.0;
+            return 0.0;
         }
 
         let cycles = beat_pos * self.freq_mul;
         let mapped_result = self.shaped_mapped(cycles);
-        let g = 1.0 + self.amount.value * mapped_result;
-
-        1.0 + (g - 1.0) * amount
+        mapped_result * self.amount.value * amount
     }
 }

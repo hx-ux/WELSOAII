@@ -9,8 +9,8 @@ pub struct ConstantParam<T> {
     pub default: T,
     pub lower: T,
     pub upper: T,
-    #[serde(skip)]
-    display_text: String,
+    #[serde(default)]
+    pub display_text: String,
     pub identifier: String,
     pub steps: Option<f32>,
 }

@@ -62,8 +62,16 @@ impl AppSettings {
             }
         };
 
-        match serde_json::from_reader(file) {
-            Ok(settings) => {
+        match serde_json::from_reader::<_, Self>(file) {
+            Ok(mut settings) => {
+                let defaults = Self::default();
+                if settings.framerate.display_text.is_empty() {
+                    settings.framerate.display_text = defaults.framerate.display_text;
+                }
+                if settings.control_windows_opacity.display_text.is_empty() {
+                    settings.control_windows_opacity.display_text =
+                        defaults.control_windows_opacity.display_text;
+                }
                 logger.log(
                     "Global settings successfully loaded from file.",
                     Severity::Info,
