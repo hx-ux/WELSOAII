@@ -1,6 +1,6 @@
 use crate::{
     animator::{
-        AnimatorSettings, ObjectShape,
+        AnimatorSettings,
         animation_type::AnimationType,
         animators::{
             acid_mirage::AcidMirageSettings, bouncing_ball::BouncingBallSettings,
@@ -9,7 +9,7 @@ use crate::{
         },
     },
     modulator::{Modulator, wave_modulator::WaveModulator},
-    receiver::ReceiverGrid,
+    receiver::ReceiverGridManager,
     timecode::TimeCode,
     ui::icons::{ICON_EYE_ACTIVE, ICON_EYE_DISABLED},
     utils::{AppLogger, Severity},
@@ -19,7 +19,7 @@ use nannou::prelude::*;
 use strum::IntoEnumIterator;
 
 pub struct Animator {
-    pub grid: ReceiverGrid,
+    pub receivers: ReceiverGridManager,
     pub timecode: TimeCode,
     pub modulators: Vec<Box<dyn Modulator>>,
     pub active_animations: Vec<Box<dyn AnimatorSettings>>,
@@ -28,7 +28,7 @@ pub struct Animator {
 }
 
 impl Animator {
-    pub fn new(win_rect: &Rect, grid: ReceiverGrid, logger: AppLogger) -> Self {
+    pub fn new(win_rect: &Rect, receivers: ReceiverGridManager, logger: AppLogger) -> Self {
         let active_animations: Vec<Box<dyn AnimatorSettings>> =
             vec![Box::new(BouncingBallSettings::new(win_rect))];
 
@@ -40,7 +40,7 @@ impl Animator {
         Animator {
             timecode: TimeCode::new(),
             modulators,
-            grid,
+            receivers,
             active_animations,
             current_animation_index: Some(0),
             logger,
@@ -81,9 +81,7 @@ impl Animator {
             animations.update(win_rect, &self.timecode);
         }
 
-        for cell in self.grid.cells.iter_mut() {
-            cell.reset();
-        }
+        self.receivers.reset_all_cells();
 
         for layer in self.active_animations.iter() {
             if !layer.get_visibility() {
@@ -93,56 +91,10 @@ impl Animator {
             for obj in layer.get_objects() {
                 let obj_shape = obj.shape();
                 let obj_color = obj.color();
-
-                let (min_col, max_col, min_row, max_row) = match &obj_shape {
-                    ObjectShape::Circle(pos, radius) => self.grid.get_cell_range(
-                        pos.x - radius,
-                        pos.x + radius,
-                        pos.y - radius,
-                        pos.y + radius,
-                    ),
-                    ObjectShape::Rect(r) => {
-                        self.grid
-                            .get_cell_range(r.left(), r.right(), r.bottom(), r.top())
-                    }
-                };
-
-                for row in min_row..=max_row {
-                    for col in min_col..=max_col {
-                        let idx = self.grid.get_cell_index(row, col);
-                        if idx >= self.grid.cells.len() {
-                            continue;
-                        }
-
-                        let cell = &mut self.grid.cells[idx];
-                        if cell.is_active {
-                            continue;
-                        }
-
-                        let intersects = match &obj_shape {
-                            ObjectShape::Circle(pos, radius) => {
-                                let closest_x = pos.x.clamp(cell.rect.left(), cell.rect.right());
-                                let closest_y = pos.y.clamp(cell.rect.bottom(), cell.rect.top());
-                                ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2))
-                                    < (radius * radius)
-                            }
-                            ObjectShape::Rect(r) => {
-                                r.left() < cell.rect.right()
-                                    && r.right() > cell.rect.left()
-                                    && r.top() > cell.rect.bottom()
-                                    && r.bottom() < cell.rect.top()
-                            }
-                        };
-
-                        if intersects {
-                            cell.is_active = true;
-                            cell.display_color = obj_color;
-                        }
-                    }
-                }
+                self.receivers.apply_object(&obj_shape, obj_color);
             }
         }
-        self.grid.update_led_buffer_and_send();
+        self.receivers.update_and_send_all();
     }
 
     pub fn draw_animator(&self, draw: &Draw) {
@@ -166,7 +118,7 @@ impl Animator {
     }
 
     pub fn draw_grid(&self, draw: &Draw) {
-        self.grid.draw(draw);
+        self.receivers.draw_all(draw);
     }
 
     pub fn modulators_ui(&mut self, ui: &mut egui::Ui) {

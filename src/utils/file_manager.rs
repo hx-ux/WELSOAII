@@ -1,6 +1,10 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, Result};
+use serde::Serialize;
 
 use crate::utils::AppSettings;
 
@@ -27,5 +31,21 @@ impl FileManager {
         let mut path = Self::app_root_path()?;
         path.push("settings.json");
         Ok(path)
+    }
+
+    pub fn receivers_path() -> Result<PathBuf> {
+        let mut path = Self::app_root_path()?;
+        path.push("receivers.json");
+        Ok(path)
+    }
+
+    pub fn save_json_to_path<T: Serialize>(path: &Path, value: &T) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)
+                .with_context(|| format!("Failed to create directory at {:?}", parent))?;
+        }
+        nannou::io::save_to_json(path, value)
+            .with_context(|| format!("Failed to save JSON to {:?}", path))?;
+        Ok(())
     }
 }
