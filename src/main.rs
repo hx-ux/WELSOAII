@@ -255,7 +255,7 @@ fn render_ui(app: &App, model: &mut Model, win_rect: &Rect) {
         .default_open(true)
         .open(&mut model.device_modal_open)
         .show(&ctx, |ui| {
-            model.animator.grid.ui(ui);
+            model.animator.receivers.ui(ui);
         });
 
     egui::Window::new("LOG")
