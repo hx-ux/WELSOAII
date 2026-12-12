@@ -47,35 +47,43 @@ impl ColorParam {
     pub fn ui(&mut self, ui: &mut egui::Ui, mods: &[Box<dyn Modulator>]) -> bool {
         let mut changed = false;
 
-        ui.horizontal(|ui| {
-            changed |= ui
-                .radio_value(&mut self.mode, ColorMode::Solid, "Solid")
-                .changed();
-            changed |= ui
-                .radio_value(&mut self.mode, ColorMode::Palette, "Palette")
-                .changed();
-        });
+        egui::CollapsingHeader::new("Color")
+            .default_open(true)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    changed |= ui
+                        .radio_value(&mut self.mode, ColorMode::Solid, "Solid")
+                        .changed();
+                    changed |= ui
+                        .radio_value(&mut self.mode, ColorMode::Palette, "Palette")
+                        .changed();
+                });
 
-        match self.mode {
-            ColorMode::Solid => {
-                changed |= self.col_r.slider_ui(ui, mods);
-                changed |= self.col_g.slider_ui(ui, mods);
-                changed |= self.col_b.slider_ui(ui, mods);
-                changed |= self.col_a.slider_ui(ui, mods);
-            }
+                match self.mode {
+                    ColorMode::Solid => {
+                        changed |= self.col_r.slider_ui(ui, mods);
+                        changed |= self.col_g.slider_ui(ui, mods);
+                        changed |= self.col_b.slider_ui(ui, mods);
+                        changed |= self.col_a.slider_ui(ui, mods);
+                    }
 
-            ColorMode::Palette => {
-                egui::ComboBox::from_id_salt("color_palette")
-                    .selected_text(self.palette.to_string())
-                    .show_ui(ui, |ui| {
-                        for option in ColorPalette::iter() {
-                            changed |= ui
-                                .selectable_value(&mut self.palette, option, option.to_string())
-                                .changed();
-                        }
-                    });
-            }
-        }
+                    ColorMode::Palette => {
+                        egui::ComboBox::from_id_salt("color_palette")
+                            .selected_text(self.palette.to_string())
+                            .show_ui(ui, |ui| {
+                                for option in ColorPalette::iter() {
+                                    changed |= ui
+                                        .selectable_value(
+                                            &mut self.palette,
+                                            option,
+                                            option.to_string(),
+                                        )
+                                        .changed();
+                                }
+                            });
+                    }
+                }
+            });
 
         changed
     }
