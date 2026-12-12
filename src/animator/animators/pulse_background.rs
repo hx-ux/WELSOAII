@@ -1,6 +1,6 @@
 use crate::{
     animator::{
-        AnimatedObject, AnimatorSettings, ObjectShape,
+        AnimatedObject, AnimatorSettings, ObjectShape, Position, PositionParam,
         animation_type::{AnimationType, PulseModes, PulseShape},
     },
     color::ColorParam,
@@ -22,6 +22,8 @@ pub struct PulseBackgroundSettings {
     pub limit: ModulatedParam,
     pub rotation_speed: ModulatedParam,
     pub ring_spread: ModulatedParam,
+    #[serde(default)]
+    pub position: PositionParam,
     #[serde(skip)]
     pub animator: Vec<PulseBackgroundAnimator>,
     pub visible: bool,
@@ -38,9 +40,20 @@ impl PulseBackgroundSettings {
             ring_count: ConstantParam::new(3, 1, 12, "Ring Count", "ring_count"),
             rotation_speed: ModulatedParam::new(1.0, 0.0, 6.0, "Rotation", "pulse_rotation"),
             ring_spread: ModulatedParam::new(1.0, 0.3, 3.0, "Ring Spread", "pulse_ring_spread"),
+            position: PositionParam::default(),
             animator: Vec::new(),
             visible: true,
         }
+    }
+}
+
+impl Position for PulseBackgroundSettings {
+    fn position(&self) -> &PositionParam {
+        &self.position
+    }
+
+    fn position_mut(&mut self) -> &mut PositionParam {
+        &mut self.position
     }
 }
 

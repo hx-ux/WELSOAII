@@ -1,5 +1,8 @@
 use crate::{
-    animator::{AnimatedObject, AnimatorSettings, ObjectShape, animation_type::AnimationType},
+    animator::{
+        AnimatedObject, AnimatorSettings, ObjectShape, Position, PositionParam,
+        animation_type::AnimationType,
+    },
     color::ColorParam,
     parameters::{ConstantParam, ModulatedParam},
 };
@@ -21,6 +24,8 @@ pub struct WaveLinesSettings {
     pub harmonic: ModulatedParam,
     pub decay: ModulatedParam,
     color: ColorParam,
+    #[serde(default)]
+    pub position: PositionParam,
     #[serde(skip)]
     width: f32,
     #[serde(skip)]
@@ -43,11 +48,22 @@ impl WaveLinesSettings {
             harmonic: ModulatedParam::new(1.0, 1.0, 8.0, "Harmonic", "wave_harmonic"),
             decay: ModulatedParam::new(1.0, 0.0, 1.0, "Edge Decay", "wave_decay"),
             color: ColorParam::default(),
+            position: PositionParam::default(),
             width: win_rect.w(),
             height: win_rect.h(),
             animator: Vec::new(),
             visible: true,
         }
+    }
+}
+
+impl Position for WaveLinesSettings {
+    fn position(&self) -> &PositionParam {
+        &self.position
+    }
+
+    fn position_mut(&mut self) -> &mut PositionParam {
+        &mut self.position
     }
 }
 

@@ -86,26 +86,17 @@ impl Animator {
         }
 
         for layer in self.active_animations.iter() {
-            if !layer.get_visibility() {
+            if !layer.get_visibility() || layer.scale_factor() <= 0.0 {
                 continue;
             }
 
             for obj in layer.get_objects() {
-                let obj_shape = obj.shape();
+                let Some(obj_shape) = layer.transform_shape(obj.shape()) else {
+                    continue;
+                };
                 let obj_color = obj.color();
 
-                let (min_col, max_col, min_row, max_row) = match &obj_shape {
-                    ObjectShape::Circle(pos, radius) => self.grid.get_cell_range(
-                        pos.x - radius,
-                        pos.x + radius,
-                        pos.y - radius,
-                        pos.y + radius,
-                    ),
-                    ObjectShape::Rect(r) => {
-                        self.grid
-                            .get_cell_range(r.left(), r.right(), r.bottom(), r.top())
-                    }
-                };
+                let (min_col, max_col, min_row, max_row) = shape_cell_range(&self.grid, &obj_shape);
 
                 for row in min_row..=max_row {
                     for col in min_col..=max_col {
@@ -119,22 +110,7 @@ impl Animator {
                             continue;
                         }
 
-                        let intersects = match &obj_shape {
-                            ObjectShape::Circle(pos, radius) => {
-                                let closest_x = pos.x.clamp(cell.rect.left(), cell.rect.right());
-                                let closest_y = pos.y.clamp(cell.rect.bottom(), cell.rect.top());
-                                ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2))
-                                    < (radius * radius)
-                            }
-                            ObjectShape::Rect(r) => {
-                                r.left() < cell.rect.right()
-                                    && r.right() > cell.rect.left()
-                                    && r.top() > cell.rect.bottom()
-                                    && r.bottom() < cell.rect.top()
-                            }
-                        };
-
-                        if intersects {
+                        if shape_intersects_rect(&obj_shape, &cell.rect) {
                             cell.is_active = true;
                             cell.display_color = obj_color;
                         }
@@ -147,7 +123,11 @@ impl Animator {
 
     pub fn draw_animator(&self, draw: &Draw) {
         for ani in self.active_animations.iter() {
-            ani.draw(draw);
+            if !ani.get_visibility() || ani.scale_factor() <= 0.0 {
+                continue;
+            }
+            let transformed_draw = ani.apply_draw_transform(draw);
+            ani.draw(&transformed_draw);
         }
     }
 
@@ -284,11 +264,85 @@ impl Animator {
             if let Some(index) = self.current_animation_index {
                 if let Some(animator) = self.active_animations.get_mut(index) {
                     ui.add(egui::Separator::default().spacing(4.0));
-                    animator.control_ui(ui, &self.modulators);
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        ui.push_id(index, |ui| {
+                            animator.control_ui(ui, &self.modulators);
+                            ui.add(egui::Separator::default().spacing(4.0));
+                            animator.position_ui(ui);
+                        });
+                    });
                 }
             } else {
                 ui.label(egui::RichText::new("SELECT A LAYER"));
             }
         });
+    }
+}
+
+fn shape_cell_range(grid: &ReceiverGrid, shape: &ObjectShape) -> (u32, u32, u32, u32) {
+    match shape {
+        ObjectShape::Circle(pos, radius) => grid.get_cell_range(
+            pos.x - radius,
+            pos.x + radius,
+            pos.y - radius,
+            pos.y + radius,
+        ),
+        ObjectShape::Rect(r) => grid.get_cell_range(r.left(), r.right(), r.bottom(), r.top()),
+        ObjectShape::RotatedRect {
+            center,
+            size,
+            angle_rad,
+        } => {
+            let (sin_a, cos_a) = angle_rad.sin_cos();
+            let hw = size.x * 0.5;
+            let hh = size.y * 0.5;
+            let aabb_hw = hw * cos_a.abs() + hh * sin_a.abs();
+            let aabb_hh = hw * sin_a.abs() + hh * cos_a.abs();
+            grid.get_cell_range(
+                center.x - aabb_hw,
+                center.x + aabb_hw,
+                center.y - aabb_hh,
+                center.y + aabb_hh,
+            )
+        }
+    }
+}
+
+fn shape_intersects_rect(shape: &ObjectShape, cell_rect: &Rect) -> bool {
+    match shape {
+        ObjectShape::Circle(pos, radius) => {
+            let closest_x = pos.x.clamp(cell_rect.left(), cell_rect.right());
+            let closest_y = pos.y.clamp(cell_rect.bottom(), cell_rect.top());
+            ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2)) < (radius * radius)
+        }
+        ObjectShape::Rect(r) => {
+            r.left() < cell_rect.right()
+                && r.right() > cell_rect.left()
+                && r.top() > cell_rect.bottom()
+                && r.bottom() < cell_rect.top()
+        }
+        ObjectShape::RotatedRect {
+            center,
+            size,
+            angle_rad,
+        } => {
+            let eu = size.x * 0.5;
+            let ev = size.y * 0.5;
+            if eu <= 0.0 || ev <= 0.0 {
+                return false;
+            }
+            let ex = cell_rect.w() * 0.5;
+            let ey = cell_rect.h() * 0.5;
+            let (sin_a, cos_a) = angle_rad.sin_cos();
+            let abs_c = cos_a.abs();
+            let abs_s = sin_a.abs();
+            let dx = center.x - cell_rect.x();
+            let dy = center.y - cell_rect.y();
+
+            dx.abs() < ex + eu * abs_c + ev * abs_s
+                && dy.abs() < ey + eu * abs_s + ev * abs_c
+                && (dx * cos_a + dy * sin_a).abs() < eu + ex * abs_c + ey * abs_s
+                && (-dx * sin_a + dy * cos_a).abs() < ev + ex * abs_s + ey * abs_c
+        }
     }
 }

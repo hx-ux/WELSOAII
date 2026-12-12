@@ -9,12 +9,19 @@ pub mod animation_type;
 #[allow(clippy::module_inception)]
 pub mod animator;
 mod animators;
+pub mod position;
 
 pub use animator::Animator;
+pub use position::{Position, PositionParam};
 
 pub enum ObjectShape {
     Circle(Vec2, f32),
     Rect(Rect),
+    RotatedRect {
+        center: Vec2,
+        size: Vec2,
+        angle_rad: f32,
+    },
 }
 
 pub trait AnimatedObject {
@@ -24,7 +31,7 @@ pub trait AnimatedObject {
     fn color(&self) -> Srgba;
 }
 
-pub trait AnimatorSettings: Send + Sync {
+pub trait AnimatorSettings: Position + Send + Sync {
     fn control_ui(&mut self, ui: &mut egui::Ui, mods: &[Box<dyn Modulator>]);
     fn animation_type(&self) -> AnimationType;
     fn init(&mut self);

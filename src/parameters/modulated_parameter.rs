@@ -14,7 +14,7 @@ fn default_mod_amount() -> f32 {
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ModulatedParam {
-    value: f32,
+    pub value: f32,
     #[serde(skip)]
     pub modulated_value: f32,
     #[serde(default)]
