@@ -1,6 +1,8 @@
 use crate::animator::AnimatedObject;
 use crate::animator::AnimatorSettings;
 use crate::animator::ObjectShape;
+use crate::animator::Position;
+use crate::animator::PositionParam;
 use crate::animator::animation_type::AnimationType;
 use crate::animator::animation_type::ScanLineModes;
 use crate::color::ColorParam;
@@ -22,6 +24,8 @@ pub struct ScanLineSettings {
     pub wobble_freq: ModulatedParam,
     pub tilt: ModulatedParam,
     color: ColorParam,
+    #[serde(default)]
+    pub position: PositionParam,
     #[serde(skip)]
     height: f32,
     #[serde(skip)]
@@ -42,11 +46,22 @@ impl ScanLineSettings {
             wobble_freq: ModulatedParam::new(2.0, 0.1, 20.0, "Wobble Freq", "scan_wobble_freq"),
             tilt: ModulatedParam::new(0.0, -1.57, 1.57, "Tilt", "scan_tilt"),
             color: ColorParam::default(),
+            position: PositionParam::default(),
             height: win_rect.h(),
             begin_pos: win_rect.left(),
             animator: vec![],
             visible: true,
         }
+    }
+}
+
+impl Position for ScanLineSettings {
+    fn position(&self) -> &PositionParam {
+        &self.position
+    }
+
+    fn position_mut(&mut self) -> &mut PositionParam {
+        &mut self.position
     }
 }
 

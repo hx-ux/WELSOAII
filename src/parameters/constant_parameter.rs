@@ -31,7 +31,6 @@ impl<T> ConstantParam<T> {
         }
     }
 
-    #[allow(dead_code)]
     pub fn steps(mut self, steps: f32) -> Self {
         self.steps = Some(steps);
         self
@@ -47,13 +46,27 @@ impl<T> ConstantParam<T> {
                 ui.label(&self.display_text);
             }
             ui.horizontal(|ui| {
-                changed |= ui
-                    .add(
-                        egui::DragValue::new(&mut self.value)
-                            .speed(1)
-                            .range(self.lower..=self.upper),
-                    )
-                    .changed();
+                let mut drag = egui::DragValue::new(&mut self.value)
+                    .speed(self.steps.unwrap_or(1.0))
+                    .range(self.lower..=self.upper);
+
+                if let Some(steps) = self.steps
+                    && steps.fract() == 0.0
+                {
+                    drag = drag.max_decimals(0);
+                }
+
+                if ui.add(drag).changed() {
+                    if let Some(steps) = self.steps
+                        && steps > 0.0
+                    {
+                        let s = steps as f64;
+                        let snapped = (self.value.to_f64() / s).round() * s;
+                        let clamped = snapped.clamp(self.lower.to_f64(), self.upper.to_f64());
+                        self.value = T::from_f64(clamped);
+                    }
+                    changed = true;
+                }
                 if ui.button(ICON_REFRESH).clicked() {
                     changed = true;
                     self.reset();
@@ -78,6 +91,9 @@ impl<T> ConstantParam<T> {
 
                 if let Some(steps) = self.steps {
                     slider = slider.step_by(steps as f64);
+                    if steps.fract() == 0.0 {
+                        slider = slider.max_decimals(0);
+                    }
                 }
 
                 changed |= ui.add(slider).changed();

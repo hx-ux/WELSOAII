@@ -86,26 +86,17 @@ impl Animator {
         }
 
         for layer in self.active_animations.iter() {
-            if !layer.get_visibility() {
+            if !layer.get_visibility() || layer.scale_factor() <= 0.0 {
                 continue;
             }
 
             for obj in layer.get_objects() {
-                let obj_shape = obj.shape();
+                let Some(obj_shape) = layer.transform_shape(obj.shape()) else {
+                    continue;
+                };
                 let obj_color = obj.color();
 
-                let (min_col, max_col, min_row, max_row) = match &obj_shape {
-                    ObjectShape::Circle(pos, radius) => self.grid.get_cell_range(
-                        pos.x - radius,
-                        pos.x + radius,
-                        pos.y - radius,
-                        pos.y + radius,
-                    ),
-                    ObjectShape::Rect(r) => {
-                        self.grid
-                            .get_cell_range(r.left(), r.right(), r.bottom(), r.top())
-                    }
-                };
+                let (min_col, max_col, min_row, max_row) = shape_cell_range(&self.grid, &obj_shape);
 
                 for row in min_row..=max_row {
                     for col in min_col..=max_col {
@@ -119,22 +110,7 @@ impl Animator {
                             continue;
                         }
 
-                        let intersects = match &obj_shape {
-                            ObjectShape::Circle(pos, radius) => {
-                                let closest_x = pos.x.clamp(cell.rect.left(), cell.rect.right());
-                                let closest_y = pos.y.clamp(cell.rect.bottom(), cell.rect.top());
-                                ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2))
-                                    < (radius * radius)
-                            }
-                            ObjectShape::Rect(r) => {
-                                r.left() < cell.rect.right()
-                                    && r.right() > cell.rect.left()
-                                    && r.top() > cell.rect.bottom()
-                                    && r.bottom() < cell.rect.top()
-                            }
-                        };
-
-                        if intersects {
+                        if shape_intersects_rect(&obj_shape, &cell.rect) {
                             cell.is_active = true;
                             cell.display_color = obj_color;
                         }
@@ -147,7 +123,11 @@ impl Animator {
 
     pub fn draw_animator(&self, draw: &Draw) {
         for ani in self.active_animations.iter() {
-            ani.draw(draw);
+            if !ani.get_visibility() || ani.scale_factor() <= 0.0 {
+                continue;
+            }
+            let transformed_draw = ani.apply_draw_transform(draw);
+            ani.draw(&transformed_draw);
         }
     }
 
@@ -284,11 +264,212 @@ impl Animator {
             if let Some(index) = self.current_animation_index {
                 if let Some(animator) = self.active_animations.get_mut(index) {
                     ui.add(egui::Separator::default().spacing(4.0));
-                    animator.control_ui(ui, &self.modulators);
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        ui.push_id(index, |ui| {
+                            animator.control_ui(ui, &self.modulators);
+                            ui.add(egui::Separator::default().spacing(4.0));
+                            animator.position_ui(ui);
+                        });
+                    });
                 }
             } else {
                 ui.label(egui::RichText::new("SELECT A LAYER"));
             }
         });
+    }
+}
+
+fn shape_cell_range(grid: &ReceiverGrid, shape: &ObjectShape) -> (u32, u32, u32, u32) {
+    match shape {
+        ObjectShape::Circle(pos, radius) => grid.get_cell_range(
+            pos.x - radius,
+            pos.x + radius,
+            pos.y - radius,
+            pos.y + radius,
+        ),
+        ObjectShape::Rect(r) => grid.get_cell_range(r.left(), r.right(), r.bottom(), r.top()),
+        ObjectShape::RotatedRect {
+            center,
+            size,
+            angle_rad,
+        } => {
+            let (sin_a, cos_a) = angle_rad.sin_cos();
+            let hw = size.x * 0.5;
+            let hh = size.y * 0.5;
+            let aabb_hw = hw * cos_a.abs() + hh * sin_a.abs();
+            let aabb_hh = hw * sin_a.abs() + hh * cos_a.abs();
+            grid.get_cell_range(
+                center.x - aabb_hw,
+                center.x + aabb_hw,
+                center.y - aabb_hh,
+                center.y + aabb_hh,
+            )
+        }
+    }
+}
+
+fn shape_intersects_rect(shape: &ObjectShape, cell_rect: &Rect) -> bool {
+    match shape {
+        ObjectShape::Circle(pos, radius) => {
+            let closest_x = pos.x.clamp(cell_rect.left(), cell_rect.right());
+            let closest_y = pos.y.clamp(cell_rect.bottom(), cell_rect.top());
+            ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2)) < (radius * radius)
+        }
+        ObjectShape::Rect(r) => {
+            r.left() < cell_rect.right()
+                && r.right() > cell_rect.left()
+                && r.top() > cell_rect.bottom()
+                && r.bottom() < cell_rect.top()
+        }
+        ObjectShape::RotatedRect {
+            center,
+            size,
+            angle_rad,
+        } => {
+            let eu = size.x * 0.5;
+            let ev = size.y * 0.5;
+            if eu <= 0.0 || ev <= 0.0 {
+                return false;
+            }
+            let ex = cell_rect.w() * 0.5;
+            let ey = cell_rect.h() * 0.5;
+            let (sin_a, cos_a) = angle_rad.sin_cos();
+            let abs_c = cos_a.abs();
+            let abs_s = sin_a.abs();
+            let dx = center.x - cell_rect.x();
+            let dy = center.y - cell_rect.y();
+
+            dx.abs() < ex + eu * abs_c + ev * abs_s
+                && dy.abs() < ey + eu * abs_s + ev * abs_c
+                && (dx * cos_a + dy * sin_a).abs() < eu + ex * abs_c + ey * abs_s
+                && (-dx * sin_a + dy * cos_a).abs() < ev + ex * abs_s + ey * abs_c
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::animator::Position;
+    use crate::receiver::LayoutMode;
+
+    #[test]
+    fn rotated_rect_intersection_respects_orientation() {
+        let beam = ObjectShape::RotatedRect {
+            center: vec2(0.0, 0.0),
+            size: vec2(100.0, 2.0),
+            angle_rad: 45.0_f32.to_radians(),
+        };
+
+        // Diagonal cell along y = x intersects the 45-degree beam
+        let on_diag = Rect::from_x_y_w_h(10.0, 10.0, 6.0, 6.0);
+        assert!(shape_intersects_rect(&beam, &on_diag));
+
+        // Off-diagonal cell inside the AABB does not intersect the beam
+        let off_diag = Rect::from_x_y_w_h(-25.0, 25.0, 6.0, 6.0);
+        assert!(!shape_intersects_rect(&beam, &off_diag));
+    }
+
+    #[test]
+    fn all_animators_support_position_trait_and_grid_transform() {
+        let win_rect = Rect::from_w_h(800.0, 600.0);
+        let logger = AppLogger::default();
+        let grid = ReceiverGrid::new(
+            Rect::from_x_y_w_h(0.0, 0.0, 200.0, 200.0),
+            10,
+            10,
+            LayoutMode::Row,
+            logger.clone(),
+        );
+        let mut animator = Animator::new(&win_rect, grid, logger);
+        animator.active_animations.clear();
+
+        for anim_type in AnimationType::iter() {
+            animator.add_animator(&win_rect, anim_type);
+        }
+
+        assert_eq!(animator.active_animations.len(), 6);
+        for layer in &mut animator.active_animations {
+            assert_eq!(layer.position().x.value, 0.0);
+            assert_eq!(layer.position().y.value, 0.0);
+            assert_eq!(layer.position().scale.value, 100.0);
+            assert_eq!(layer.position().rotate.value, 0.0);
+
+            layer.position_mut().x.value = 50.0;
+            layer.position_mut().y.value = -25.0;
+            layer.position_mut().scale.value = 200.0;
+            layer.position_mut().rotate.value = 90.0;
+            assert_eq!(layer.scale_factor(), 2.0);
+        }
+
+        // Verify update activates grid cells when layers are active and clears them when scale=0
+        animator.update(&win_rect, 0.016);
+        assert!(animator.grid.cells.iter().any(|c| c.is_active));
+
+        for layer in &mut animator.active_animations {
+            layer.position_mut().scale.value = 0.0;
+        }
+        animator.update(&win_rect, 0.016);
+        assert!(animator.grid.cells.iter().all(|c| !c.is_active));
+    }
+
+    #[test]
+    fn translate_and_rotate_shift_grid_activation() {
+        let win_rect = Rect::from_w_h(200.0, 200.0);
+        let logger = AppLogger::default();
+        let grid = ReceiverGrid::new(
+            Rect::from_x_y_w_h(0.0, 0.0, 200.0, 200.0),
+            10,
+            10,
+            LayoutMode::Row,
+            logger.clone(),
+        );
+        let mut animator = Animator::new(&win_rect, grid, logger);
+        animator.active_animations.clear();
+
+        let mut pulse = PulseBackgroundSettings::new(&win_rect);
+        pulse.ring_count.value = 1;
+        pulse.init();
+        // Shift centered small ring to top-right quadrant (+60, +60) and scale down
+        pulse.position_mut().x.value = 60.0;
+        pulse.position_mut().y.value = 60.0;
+        pulse.position_mut().scale.value = 50.0;
+        pulse.position_mut().rotate.value = 45.0;
+        animator.active_animations.push(Box::new(pulse));
+
+        animator.update(&win_rect, 0.0);
+        let active_centers: Vec<Vec2> = animator
+            .grid
+            .cells
+            .iter()
+            .filter(|c| c.is_active)
+            .map(|c| c.rect.xy())
+            .collect();
+        assert!(!active_centers.is_empty());
+        assert!(active_centers.iter().all(|p| p.x > 0.0 && p.y > 0.0));
+    }
+
+    #[test]
+    fn trs_matrix_matches_position_transform_point() {
+        let win_rect = Rect::from_w_h(800.0, 600.0);
+        let mut settings = BouncingBallSettings::new(&win_rect);
+        settings.position_mut().x.value = 12.0;
+        settings.position_mut().y.value = -8.0;
+        settings.position_mut().scale.value = 250.0;
+        settings.position_mut().rotate.value = 90.0;
+
+        let pos = settings.position();
+        let draw_matrix = Mat4::from_translation(pos.offset().extend(0.0))
+            * Mat4::from_rotation_z(pos.rotation_radians())
+            * Mat4::from_scale(Vec3::splat(pos.scale_factor()));
+
+        let sample = vec2(2.0, 0.0);
+        let mapped3 = draw_matrix.transform_point3(sample.extend(0.0));
+        let from_matrix = vec2(mapped3.x, mapped3.y);
+        let from_position = pos.transform_point(sample);
+
+        // (2,0) * 2.5 = (5,0); rot +90 = (0,5); +(12,-8) = (12,-3)
+        assert!((from_matrix - vec2(12.0, -3.0)).length() < 1e-4);
+        assert!((from_position - from_matrix).length() < 1e-4);
     }
 }

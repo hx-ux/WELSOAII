@@ -1,5 +1,8 @@
 use crate::{
-    animator::{AnimatedObject, AnimatorSettings, ObjectShape, animation_type::AnimationType},
+    animator::{
+        AnimatedObject, AnimatorSettings, ObjectShape, Position, PositionParam,
+        animation_type::AnimationType,
+    },
     color::ColorParam,
     modulator::Modulator,
     parameters::{ConstantParam, ModulatedParam},
@@ -25,6 +28,8 @@ pub struct QuantumTunnelSettings {
     #[serde(default = "default_rect")]
     dimension: Rect,
     color: ColorParam,
+    #[serde(default)]
+    pub position: PositionParam,
     #[serde(skip)]
     animator: Vec<QuantumTunnelAnimator>,
     visible: bool,
@@ -39,6 +44,7 @@ impl QuantumTunnelSettings {
             twist: ModulatedParam::new(0.5, -3.0, 3.0, "Twist", "tunnel_twist"),
             dimension: *win_rect,
             color: ColorParam::default(),
+            position: PositionParam::default(),
             animator: Vec::new(),
             line_weight: ModulatedParam::new(1.0, 1.0, 10.0, "Line Weight", "line_weight"),
 
@@ -51,6 +57,16 @@ impl QuantumTunnelSettings {
             ),
             visible: true,
         }
+    }
+}
+
+impl Position for QuantumTunnelSettings {
+    fn position(&self) -> &PositionParam {
+        &self.position
+    }
+
+    fn position_mut(&mut self) -> &mut PositionParam {
+        &mut self.position
     }
 }
 

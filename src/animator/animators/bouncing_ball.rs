@@ -1,5 +1,8 @@
 use crate::{
-    animator::{AnimatedObject, AnimatorSettings, ObjectShape, animation_type::AnimationType},
+    animator::{
+        AnimatedObject, AnimatorSettings, ObjectShape, Position, PositionParam,
+        animation_type::AnimationType,
+    },
     color::ColorParam,
     modulator::Modulator,
     parameters::{ConstantParam, ModulatedParam},
@@ -24,6 +27,8 @@ pub struct BouncingBallSettings {
     #[serde(default = "default_rect")]
     dimension: Rect,
     color: ColorParam,
+    #[serde(default)]
+    pub position: PositionParam,
     #[serde(skip)]
     animator: Vec<BouncingBallAnimator>,
     visible: bool,
@@ -39,9 +44,20 @@ impl BouncingBallSettings {
             ball_vel_range_x: ConstantParam::new(10.0, 1.0, 200.0, "Range X", "range_x"),
             ball_vel_range_y: ConstantParam::new(15.0, 1.0, 200.0, "Range Y", "range_y"),
             color: ColorParam::default(),
+            position: PositionParam::default(),
             animator: Vec::new(),
             visible: true,
         }
+    }
+}
+
+impl Position for BouncingBallSettings {
+    fn position(&self) -> &PositionParam {
+        &self.position
+    }
+
+    fn position_mut(&mut self) -> &mut PositionParam {
+        &mut self.position
     }
 }
 

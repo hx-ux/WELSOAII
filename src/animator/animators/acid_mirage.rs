@@ -1,6 +1,6 @@
 use crate::{
     animator::{
-        AnimatedObject, AnimatorSettings, ObjectShape,
+        AnimatedObject, AnimatorSettings, ObjectShape, Position, PositionParam,
         animation_type::{AnimationType, MirageMode},
     },
     color::{ColorPalette, ColorParam},
@@ -28,6 +28,8 @@ pub struct AcidMirageSettings {
     pub beat_warp: ModulatedParam,
     pub mirror_symmetry: ConstantParam<bool>,
     pub color: ColorParam,
+    #[serde(default)]
+    pub position: PositionParam,
     #[serde(skip)]
     #[serde(default = "default_rect")]
     dimension: Rect,
@@ -49,10 +51,21 @@ impl AcidMirageSettings {
             beat_warp: ModulatedParam::new(0.45, 0.0, 1.5, "Beat Warp", "mirage_beat_warp"),
             mirror_symmetry: ConstantParam::new(true, false, true, "Mirror", "mirror"),
             color: ColorParam::new_from_palette(ColorPalette::Neon),
+            position: PositionParam::default(),
             dimension: *win_rect,
             animator: Vec::new(),
             visible: true,
         }
+    }
+}
+
+impl Position for AcidMirageSettings {
+    fn position(&self) -> &PositionParam {
+        &self.position
+    }
+
+    fn position_mut(&mut self) -> &mut PositionParam {
+        &mut self.position
     }
 }
 
