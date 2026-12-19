@@ -84,3 +84,14 @@ pub enum WaveMode {
     #[strum(to_string = "Cyber Ocean")]
     CyberOcean,
 }
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Serialize, Deserialize, Default, Display, EnumIter)]
+pub enum TunnelShape {
+    #[default]
+    #[strum(to_string = "Sacred Star")]
+    SacredStar,
+    #[strum(to_string = "Hyperspace")]
+    HyperCircle,
+    #[strum(to_string = "Crystal Hex")]
+    CrystalHex,
+}
