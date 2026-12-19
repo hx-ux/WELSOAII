@@ -46,21 +46,31 @@ pub enum ScanLineModes {
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Serialize, Deserialize, Default, Display, EnumIter)]
 pub enum PulseModes {
     #[default]
-    #[strum(to_string = "Smooth")]
-    Smooth,
+    #[strum(to_string = "Ripple Wave")]
+    RippleWave,
+    #[strum(to_string = "Heartbeat")]
+    Heartbeat,
     #[strum(to_string = "Elastic")]
     Elastic,
+    #[strum(to_string = "Smooth")]
+    Smooth,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Serialize, Deserialize, Default, Display, EnumIter)]
 pub enum PulseShape {
     #[default]
-    #[strum(to_string = "Square")]
-    Square,
-    #[strum(to_string = "Circle")]
-    Circle,
+    #[strum(to_string = "Lotus")]
+    Lotus,
+    #[strum(to_string = "Star")]
+    Star,
     #[strum(to_string = "Diamond")]
     Diamond,
+    #[strum(to_string = "Hexagon")]
+    Hexagon,
+    #[strum(to_string = "Circle")]
+    Circle,
+    #[strum(to_string = "Square")]
+    Square,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Serialize, Deserialize, Default, Display, EnumIter)]
