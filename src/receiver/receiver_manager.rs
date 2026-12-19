@@ -1,19 +1,18 @@
-use std::{fmt::format, fs, path::Path};
-
 use anyhow::Result;
 use nannou::prelude::{
     egui::{self, Color32},
     *,
 };
 use serde::{Deserialize, Serialize};
+use std::{fs, path::Path};
 
 use crate::{
     animator::ObjectShape,
     receiver::{FirstLedPosition, LayoutMode, ReceiverGrid},
     ui::{
         icons::{
-            ICON_ADD, ICON_EYE_ACTIVE, ICON_EYE_DISABLED, ICON_MOD_CONNECTED, ICON_PLUG,
-            ICON_PLUG_CONNECTED, ICON_REMOVE, ICON_SAVE,
+            ICON_ADD, ICON_EYE_ACTIVE, ICON_EYE_DISABLED, ICON_PLUG, ICON_PLUG_CONNECTED,
+            ICON_REMOVE, ICON_SAVE,
         },
         style_definitions::custom_colors,
     },
@@ -30,7 +29,6 @@ pub struct ReceiverGridManager {
     pub grids: Vec<ReceiverGrid>,
     pub selected_index: Option<usize>,
     logger: AppLogger,
-    // dirty: bool,
     save_error_logged: bool,
 }
 
@@ -52,7 +50,6 @@ impl ReceiverGridManager {
             grids: vec![default_grid],
             selected_index: Some(0),
             logger,
-            // dirty: false,
             save_error_logged: false,
         }
     }
@@ -116,7 +113,6 @@ impl ReceiverGridManager {
                     grids: persisted.grids,
                     selected_index,
                     logger,
-                    // dirty: false,
                     save_error_logged: false,
                 }
             }
@@ -139,7 +135,6 @@ impl ReceiverGridManager {
             selected_index: self.selected_index,
         };
         FileManager::save_json_to_path(path, &persisted)?;
-        // self.dirty = false;
         self.save_error_logged = false;
         Ok(())
     }
@@ -177,7 +172,6 @@ impl ReceiverGridManager {
         self.grids.push(grid);
         let new_idx = self.grids.len() - 1;
         self.selected_index = Some(new_idx);
-        // self.mark_dirty();
         self.logger
             .log(format!("Added receiver grid"), Severity::Info);
         new_idx
@@ -205,8 +199,6 @@ impl ReceiverGridManager {
                 self.selected_index = Some(current_idx - 1);
             }
         }
-
-        // self.mark_dirty();
     }
 
     pub fn selected_grid_mut(&mut self) -> Option<&mut ReceiverGrid> {
@@ -215,21 +207,15 @@ impl ReceiverGridManager {
     }
 
     pub fn move_selected_by(&mut self, offset: Vec2) {
-        let moved = self
-            .selected_grid_mut()
-            .is_some_and(|grid| grid.move_by(offset));
-        if moved {
-            // self.mark_dirty();
+        if let Some(grid) = self.selected_grid_mut() {
+            grid.move_by(offset);
         }
     }
 
     pub fn resize_selected_by(&mut self, amount: Vec2) {
-        let resized = self
-            .selected_grid_mut()
-            .is_some_and(|grid| grid.resize_by(amount));
-        // if resized {
-        //     self.mark_dirty();
-        // }
+        if let Some(grid) = self.selected_grid_mut() {
+            grid.resize_by(amount);
+        }
     }
 
     pub fn reset_all_cells(&mut self) {
@@ -381,9 +367,6 @@ impl ReceiverGridManager {
         if let Some(selected_idx) = self.selected_index {
             if let Some(grid) = self.grids.get_mut(selected_idx) {
                 grid.ui(ui, selected_idx);
-                // if changed {
-                //     // self.mark_dirty();
-                // }
             }
         } else {
             ui.label(egui::RichText::new("NO DEVICE SELECTED").color(Color32::from_gray(140)));

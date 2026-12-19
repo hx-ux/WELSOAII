@@ -228,15 +228,7 @@ impl ReceiverGrid {
             return;
         }
 
-        let (left, right, bottom, top) = match obj_shape {
-            ObjectShape::Circle(pos, radius) => (
-                pos.x - radius,
-                pos.x + radius,
-                pos.y - radius,
-                pos.y + radius,
-            ),
-            ObjectShape::Rect(r) => (r.left(), r.right(), r.bottom(), r.top()),
-        };
+        let (left, right, bottom, top) = shape_bounds(obj_shape);
 
         if right < self.main_rect.left()
             || left > self.main_rect.right()
@@ -260,22 +252,7 @@ impl ReceiverGrid {
                     continue;
                 }
 
-                let intersects = match obj_shape {
-                    ObjectShape::Circle(pos, radius) => {
-                        let closest_x = pos.x.clamp(cell.rect.left(), cell.rect.right());
-                        let closest_y = pos.y.clamp(cell.rect.bottom(), cell.rect.top());
-                        ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2))
-                            < (radius * radius)
-                    }
-                    ObjectShape::Rect(r) => {
-                        r.left() < cell.rect.right()
-                            && r.right() > cell.rect.left()
-                            && r.top() > cell.rect.bottom()
-                            && r.bottom() < cell.rect.top()
-                    }
-                };
-
-                if intersects {
+                if shape_intersects_rect(obj_shape, &cell.rect) {
                     cell.is_active = true;
                     cell.display_color = obj_color;
                 }
@@ -301,7 +278,6 @@ impl ReceiverGrid {
             return (0, 0, 0, 0);
         }
 
-        // Convert world coordinates to grid indices
         let min_col = ((left - self.main_rect.left()) / cell_w).floor().max(0.0) as u32;
         let max_col = ((right - self.main_rect.left()) / cell_w)
             .ceil()
@@ -321,7 +297,6 @@ impl ReceiverGrid {
 
     /// Returns the LED/cell index for a spatial `(row, col)` where
     /// `row = 0` is the top row and `col = 0` is the left column.
-    /// Accounts for both the current layout mode and first LED corner.
     pub fn get_cell_index(&self, row: u32, col: u32) -> usize {
         if self.cols == 0 || self.rows == 0 {
             return 0;
@@ -329,14 +304,8 @@ impl ReceiverGrid {
         let logical_row = self.first_led.map_row(row, self.rows);
         let logical_col = self.first_led.map_col(col, self.cols);
         match self.layout_mode {
-            LayoutMode::Row => {
-                // Row-major: index = logical_row * cols + logical_col
-                (logical_row * self.cols + logical_col) as usize
-            }
-            LayoutMode::Column => {
-                // Column-major: index = logical_col * rows + logical_row
-                (logical_col * self.rows + logical_row) as usize
-            }
+            LayoutMode::Row => (logical_row * self.cols + logical_col) as usize,
+            LayoutMode::Column => (logical_col * self.rows + logical_row) as usize,
         }
     }
 
@@ -706,6 +675,74 @@ impl ReceiverGrid {
     }
 }
 
+fn shape_bounds(shape: &ObjectShape) -> (f32, f32, f32, f32) {
+    match shape {
+        ObjectShape::Circle(pos, radius) => (
+            pos.x - radius,
+            pos.x + radius,
+            pos.y - radius,
+            pos.y + radius,
+        ),
+        ObjectShape::Rect(r) => (r.left(), r.right(), r.bottom(), r.top()),
+        ObjectShape::RotatedRect {
+            center,
+            size,
+            angle_rad,
+        } => {
+            let (sin_a, cos_a) = angle_rad.sin_cos();
+            let hw = size.x * 0.5;
+            let hh = size.y * 0.5;
+            let aabb_hw = hw * cos_a.abs() + hh * sin_a.abs();
+            let aabb_hh = hw * sin_a.abs() + hh * cos_a.abs();
+            (
+                center.x - aabb_hw,
+                center.x + aabb_hw,
+                center.y - aabb_hh,
+                center.y + aabb_hh,
+            )
+        }
+    }
+}
+
+fn shape_intersects_rect(shape: &ObjectShape, cell_rect: &Rect) -> bool {
+    match shape {
+        ObjectShape::Circle(pos, radius) => {
+            let closest_x = pos.x.clamp(cell_rect.left(), cell_rect.right());
+            let closest_y = pos.y.clamp(cell_rect.bottom(), cell_rect.top());
+            ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2)) < (radius * radius)
+        }
+        ObjectShape::Rect(r) => {
+            r.left() < cell_rect.right()
+                && r.right() > cell_rect.left()
+                && r.top() > cell_rect.bottom()
+                && r.bottom() < cell_rect.top()
+        }
+        ObjectShape::RotatedRect {
+            center,
+            size,
+            angle_rad,
+        } => {
+            let eu = size.x * 0.5;
+            let ev = size.y * 0.5;
+            if eu <= 0.0 || ev <= 0.0 {
+                return false;
+            }
+            let ex = cell_rect.w() * 0.5;
+            let ey = cell_rect.h() * 0.5;
+            let (sin_a, cos_a) = angle_rad.sin_cos();
+            let abs_c = cos_a.abs();
+            let abs_s = sin_a.abs();
+            let dx = center.x - cell_rect.x();
+            let dy = center.y - cell_rect.y();
+
+            dx.abs() < ex + eu * abs_c + ev * abs_s
+                && dy.abs() < ey + eu * abs_s + ev * abs_c
+                && (dx * cos_a + dy * sin_a).abs() < eu + ex * abs_c + ey * abs_s
+                && (-dx * sin_a + dy * cos_a).abs() < ev + ex * abs_s + ey * abs_c
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -727,7 +764,8 @@ mod tests {
 
         for layout in LayoutMode::iter() {
             for first_led in FirstLedPosition::iter() {
-                let grid = ReceiverGrid::new(rect, cols, rows, layout, first_led, AppLogger::default());
+                let grid =
+                    ReceiverGrid::new(rect, cols, rows, layout, first_led, AppLogger::default());
                 assert_eq!(grid.cells.len(), (rows * cols) as usize);
 
                 // Verify every spatial (row, col) maps to the exact cell at that position.
