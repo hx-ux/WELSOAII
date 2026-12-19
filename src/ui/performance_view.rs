@@ -39,7 +39,7 @@ impl PerfStats {
             _ => 0.0,
         };
 
-        ui.label(RichText::new(format!("FPS {:.1} ({:.2}ms)", fps, frame_ms)).monospace());
+        ui.label(RichText::new(format!("FPS {:.0} Frametime {:.0}ms", fps, frame_ms)).monospace());
     }
 
     fn current_fps(&self) -> f32 {
