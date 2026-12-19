@@ -1,10 +1,10 @@
 use anyhow::{Context, Result};
 use ddp_rs::connection::DDPConnection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::net::UdpSocket;
 use std::sync::{Arc, Mutex};
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct WLEDSender {
     pub ip: String,
     pub name: String,

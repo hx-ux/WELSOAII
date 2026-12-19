@@ -15,11 +15,11 @@ mod utils;
 
 use crate::animator::Animator;
 // Core component imports
-use crate::receiver::{LayoutMode, ReceiverGrid};
+use crate::receiver::ReceiverGridManager;
 use crate::ui::performance_view::PerfStats;
 use crate::utils::{AppLogger, AppMode, AppSettings, Severity};
 fn main() {
-    nannou::app(model).update(update).run();
+    nannou::app(model).update(update).exit(exit).run();
 }
 
 struct Model {
@@ -57,15 +57,9 @@ fn model(app: &App) -> Model {
 
     let win_rect = app.window_rect();
 
-    let receiver_grid = ReceiverGrid::new(
-        Rect::from_x_y_w_h(0.0, 0.0, 400.0, 300.0),
-        20,
-        20,
-        LayoutMode::Column,
-        logger.clone(),
-    );
+    let receivers = ReceiverGridManager::load_or_default(logger.clone());
 
-    let mut animator = Animator::new(&win_rect, receiver_grid, logger.clone());
+    let mut animator = Animator::new(&win_rect, receivers, logger.clone());
     animator.init_all_layers(&win_rect);
 
     Model {
@@ -116,7 +110,7 @@ fn render_ui(app: &App, model: &mut Model, win_rect: &Rect) {
         ui.horizontal(|ui| {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("Settings", |ui| {
-                    if ui.button("Device").clicked() {
+                    if ui.button("Devices").clicked() {
                         model.device_modal_open = true;
                         ui.close();
                     }
@@ -171,12 +165,12 @@ fn render_ui(app: &App, model: &mut Model, win_rect: &Rect) {
         app.set_update_rate(model.global_settings.framerate.value);
     }
 
-    egui::Window::new("DEVICE")
+    egui::Window::new("DEVICES")
         .resizable(true)
         .default_open(true)
         .open(&mut model.device_modal_open)
         .show(&ctx, |ui| {
-            model.animator.grid.ui(ui);
+            model.animator.receivers.ui(ui);
         });
 
     egui::Window::new("LOG")
@@ -198,44 +192,32 @@ fn key_pressed(app: &App, model: &mut Model, key: KeyCode) {
         return;
     }
 
-    let receiver = &mut model.animator.grid;
-
     match key {
-        KeyCode::ArrowUp => {
-            if receiver.edit_mode.value {
-                receiver.move_by(vec2(0.0, 10.0));
-            }
-        }
-        KeyCode::ArrowDown => {
-            if receiver.edit_mode.value {
-                receiver.move_by(vec2(0.0, -10.0));
-            }
-        }
-        KeyCode::ArrowRight => {
-            if receiver.edit_mode.value {
-                receiver.move_by(vec2(10.0, 0.0));
-            }
-        }
-        KeyCode::ArrowLeft => {
-            if receiver.edit_mode.value {
-                receiver.move_by(vec2(-10.0, 0.0));
-            }
-        }
-
+        KeyCode::ArrowUp => model.animator.receivers.move_selected_by(vec2(0.0, 10.0)),
+        KeyCode::ArrowDown => model.animator.receivers.move_selected_by(vec2(0.0, -10.0)),
+        KeyCode::ArrowRight => model.animator.receivers.move_selected_by(vec2(10.0, 0.0)),
+        KeyCode::ArrowLeft => model.animator.receivers.move_selected_by(vec2(-10.0, 0.0)),
         KeyCode::Equal | KeyCode::NumpadAdd => {
-            if receiver.edit_mode.value {
-                receiver.resize_by(vec2(10.0, 10.0))
-            }
+            model
+                .animator
+                .receivers
+                .resize_selected_by(vec2(10.0, 10.0));
         }
         KeyCode::Minus | KeyCode::NumpadSubtract => {
-            if receiver.edit_mode.value {
-                receiver.resize_by(vec2(-10.0, -10.0))
-            }
+            model
+                .animator
+                .receivers
+                .resize_selected_by(vec2(-10.0, -10.0));
         }
         KeyCode::KeyP => model.global_settings.app_mode = AppMode::Presentation,
         KeyCode::KeyE => model.global_settings.app_mode = AppMode::Edit,
         _ => (),
     }
+}
+
+fn exit(_app: &App, mut model: Model) {
+    // model.animator.receivers.save_if_dirty();
+    model.animator.receivers.disconnect_all();
 }
 
 fn view(app: &App, model: &Model) {
