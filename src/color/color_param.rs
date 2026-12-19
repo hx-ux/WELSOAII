@@ -1,4 +1,8 @@
-use crate::{color::ColorPalette, modulator::Modulator, parameters::ModulatedParam};
+use crate::{
+    color::{ColorPalette, color_swatch::PaletteStrip},
+    modulator::Modulator,
+    parameters::ModulatedParam,
+};
 use nannou::prelude::{Srgba, egui};
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
@@ -81,6 +85,7 @@ impl ColorParam {
                                         .changed();
                                 }
                             });
+                        PaletteStrip::new(self.palette).show(ui);
                     }
                 }
             });
