@@ -1,9 +1,9 @@
 use crate::{
     animator::{
         AnimatedObject, AnimatorSettings, ObjectShape, Position, PositionParam,
-        animation_type::AnimationType,
+        animation_type::{AnimationType, WaveMode},
     },
-    color::ColorParam,
+    color::{ColorPalette, ColorParam},
     parameters::{ConstantParam, ModulatedParam},
 };
 
@@ -11,9 +11,11 @@ use crate::modulator::Modulator;
 use crate::timecode::TimeCode;
 use nannou::prelude::*;
 use serde::{Deserialize, Serialize};
+use strum::IntoEnumIterator;
 
 #[derive(Serialize, Deserialize)]
 pub struct WaveLinesSettings {
+    pub mode: WaveMode,
     pub line_count: ConstantParam<u32>,
     pub amplitude: ModulatedParam,
     pub frequency: ModulatedParam,
@@ -38,21 +40,22 @@ pub struct WaveLinesSettings {
 impl WaveLinesSettings {
     pub fn new(win_rect: &Rect) -> Self {
         Self {
-            line_count: ConstantParam::new(14, 2, 60, "Lines", "lines"),
-            amplitude: ModulatedParam::new(90.0, 5.0, 300.0, "Amplitude", "wave_amplitude"),
-            frequency: ModulatedParam::new(0.018, 0.001, 0.12, "Frequency", "wave_frequency"),
-            speed: ModulatedParam::new(1.5, 0.0, 10.0, "Speed", "wave_speed"),
-            thickness: ModulatedParam::new(4.0, 1.0, 20.0, "Thickness", "wave_thickness"),
-            phase_spread: ModulatedParam::new(0.0, -3.0, 3.0, "Phase Spread", "wave_spread"),
-            h_amplitude: ModulatedParam::new(0.0, 0.0, 200.0, "H-Amplitude", "wave_h_amp"),
-            harmonic: ModulatedParam::new(1.0, 1.0, 8.0, "Harmonic", "wave_harmonic"),
-            decay: ModulatedParam::new(1.0, 0.0, 1.0, "Edge Decay", "wave_decay"),
-            color: ColorParam::default(),
-            position: PositionParam::default(),
+            mode: WaveMode::default(),
+            line_count: ConstantParam::new(24, 2, 60, "Ribbons", "lines"),
+            amplitude: ModulatedParam::new(110.0, 5.0, 300.0, "Amplitude", "wave_amplitude"),
+            frequency: ModulatedParam::new(0.015, 0.002, 0.10, "Frequency", "wave_frequency"),
+            speed: ModulatedParam::new(1.15, 0.0, 8.0, "Flow Speed", "wave_speed"),
+            thickness: ModulatedParam::new(3.5, 1.0, 20.0, "Thickness", "wave_thickness"),
+            phase_spread: ModulatedParam::new(0.38, -3.0, 3.0, "Phase Spread", "wave_spread"),
+            h_amplitude: ModulatedParam::new(36.0, 0.0, 200.0, "Overtone Swell", "wave_h_amp"),
+            harmonic: ModulatedParam::new(2.0, 1.0, 8.0, "Harmonic", "wave_harmonic"),
+            decay: ModulatedParam::new(0.22, 0.0, 1.0, "Edge Pinch", "wave_decay"),
+            color: ColorParam::new_from_palette(ColorPalette::PastelHorizon),
             width: win_rect.w(),
             height: win_rect.h(),
             animator: Vec::new(),
             visible: true,
+            position: PositionParam::default(),
         }
     }
 }
@@ -69,30 +72,36 @@ impl Position for WaveLinesSettings {
 
 impl AnimatorSettings for WaveLinesSettings {
     fn control_ui(&mut self, ui: &mut egui::Ui, modulators: &[Box<dyn Modulator>]) {
+        ui.label("Wave Weave:");
+        ui.horizontal_wrapped(|ui| {
+            for option in WaveMode::iter() {
+                if ui
+                    .radio_value(&mut self.mode, option, option.to_string())
+                    .changed()
+                {
+                    self.hot_update();
+                }
+            }
+        });
+
         if self.line_count.slider_ui(ui) {
             self.hot_update();
         }
-
         if self.amplitude.slider_ui(ui, modulators) {
             self.hot_update();
         }
-
         if self.frequency.slider_ui(ui, modulators) {
             self.hot_update();
         }
-
         if self.speed.slider_ui(ui, modulators) {
             self.hot_update();
         }
-
         if self.thickness.slider_ui(ui, modulators) {
             self.hot_update();
         }
-
         if self.phase_spread.slider_ui(ui, modulators) {
             self.hot_update();
         }
-
         if self.h_amplitude.slider_ui(ui, modulators) {
             self.hot_update();
         }
@@ -102,7 +111,6 @@ impl AnimatorSettings for WaveLinesSettings {
         if self.decay.slider_ui(ui, modulators) {
             self.hot_update();
         }
-
         if self.color.ui(ui, modulators) {
             self.hot_update();
         }
@@ -129,24 +137,30 @@ impl AnimatorSettings for WaveLinesSettings {
         let target = self.line_count.value as usize;
 
         if target > current {
+            let base_phase = self.animator.first().map(|l| l.phase).unwrap_or(0.0);
             for idx in current..target {
-                self.animator.push(WaveLine::from_settings(self, idx));
+                let mut line = WaveLine::from_settings(self, idx);
+                line.phase = base_phase;
+                self.animator.push(line);
             }
         } else if target < current {
             self.animator.truncate(target);
         }
 
+        let mode = self.mode;
         let amplitude = self.amplitude.value();
         let frequency = self.frequency.value();
         let speed = self.speed.value();
         let thickness = self.thickness.value();
         let phase_spread = self.phase_spread.value();
         let h_amplitude = self.h_amplitude.value();
-        let harmonic = self.harmonic.value().round() as u32;
+        let harmonic = self.harmonic.value().round().max(1.0) as u32;
         let decay = self.decay.value();
 
-        for line in self.animator.iter_mut() {
-            line.total_lines = self.line_count.value;
+        for (idx, line) in self.animator.iter_mut().enumerate() {
+            line.index = idx;
+            line.mode = mode;
+            line.total_lines = self.line_count.value.max(1);
             line.width = self.width;
             line.height = self.height;
             line.amplitude_base = amplitude;
@@ -158,7 +172,7 @@ impl AnimatorSettings for WaveLinesSettings {
             line.h_amplitude = h_amplitude;
             line.harmonic = harmonic;
             line.decay = decay;
-            line.color = self.color.value_mapped(line.index);
+            line.color = self.color.value_mapped(idx);
             line.visible = self.visible;
         }
     }
@@ -216,6 +230,7 @@ impl AnimatorSettings for WaveLinesSettings {
 
 pub struct WaveLine {
     index: usize,
+    mode: WaveMode,
     total_lines: u32,
     width: f32,
     height: f32,
@@ -249,10 +264,11 @@ impl WaveLine {
             phase_spread: settings.phase_spread.value(),
             harmonic: settings.harmonic.value().round() as u32,
             decay: settings.decay.value(),
-            phase: random_range(0.0, TAU),
+            phase: 0.0,
             color: settings.color.value_mapped(index),
             h_amplitude: settings.h_amplitude.value(),
             visible: settings.visible,
+            mode: settings.mode,
         }
     }
 
@@ -260,8 +276,130 @@ impl WaveLine {
         if self.total_lines == 0 {
             return 0.0;
         }
-        let spacing = self.width / self.total_lines as f32;
-        -self.width / 2.0 + spacing * (self.index as f32 + 0.5)
+        match self.mode {
+            WaveMode::DnaBraid => {
+                let pairs = (self.total_lines / 2).max(1);
+                let pair_idx = (self.index as u32 / 2).min(pairs - 1);
+                let spacing = (self.width * 0.84) / pairs as f32;
+                -self.width * 0.42 + spacing * (pair_idx as f32 + 0.5)
+            }
+            _ => {
+                let spacing = (self.width * 0.88) / self.total_lines as f32;
+                -self.width * 0.44 + spacing * (self.index as f32 + 0.5)
+            }
+        }
+    }
+
+    fn base_y(&self) -> f32 {
+        if self.total_lines == 0 {
+            return 0.0;
+        }
+        let spacing = (self.height * 0.84) / self.total_lines as f32;
+        -self.height * 0.42 + spacing * (self.index as f32 + 0.5)
+    }
+
+    fn sample_ribbon(&self, phase_shift: f32, amp_scale: f32) -> Vec<Point2> {
+        let steps = 64usize;
+        let harm = self.harmonic.max(1) as f32;
+        let idx_norm = self.index as f32 / self.total_lines.max(1) as f32;
+        let swell = (1.0) * amp_scale;
+        let amp = self.amplitude_current * swell;
+        let h_amp = self.h_amplitude * swell;
+
+        let envelope = |t: f32| -> f32 {
+            if self.decay < 0.999 {
+                let edge = 0.22;
+                let lower = smoothstep(0.0, edge, t);
+                let upper = smoothstep(1.0, 1.0 - edge, t);
+                let taper = lower * upper;
+                1.0 - (1.0 - taper) * (1.0 - self.decay)
+            } else {
+                1.0
+            }
+        };
+
+        match self.mode {
+            WaveMode::AuroraSilk => {
+                let y_min = -self.height * 0.5;
+                let y_max = self.height * 0.5;
+                let bx = self.base_x();
+                let phase_offset = self.phase + phase_shift + self.phase_spread * self.index as f32;
+
+                (0..=steps)
+                    .map(|i| {
+                        let t = i as f32 / steps as f32;
+                        let y = y_min + (y_max - y_min) * t;
+                        let env = envelope(t);
+
+                        let primary = (y * self.frequency + phase_offset).sin() * amp * env;
+                        let overtone = (y * self.frequency * harm - phase_offset * 0.72
+                            + idx_norm * TAU)
+                            .cos()
+                            * h_amp
+                            * env;
+                        let y_curl =
+                            (y * self.frequency * 0.5 + phase_offset).cos() * h_amp * 0.14 * env;
+
+                        pt2(bx + primary + overtone, y + y_curl)
+                    })
+                    .collect()
+            }
+            WaveMode::DnaBraid => {
+                let y_min = -self.height * 0.5;
+                let y_max = self.height * 0.5;
+                let bx = self.base_x();
+                let pair_idx = (self.index / 2) as f32;
+                let strand_phase = if self.index.is_multiple_of(2) {
+                    0.0
+                } else {
+                    PI
+                };
+                let phase_offset =
+                    self.phase + phase_shift + pair_idx * self.phase_spread + strand_phase;
+
+                (0..=steps)
+                    .map(|i| {
+                        let t = i as f32 / steps as f32;
+                        let y = y_min + (y_max - y_min) * t;
+                        let env = envelope(t);
+
+                        let helix_x =
+                            (y * self.frequency * 1.15 + phase_offset).sin() * (amp * 0.75) * env;
+                        let spine_sway =
+                            (y * self.frequency * 0.45 * harm - self.phase * 0.6 + pair_idx).cos()
+                                * h_amp
+                                * 0.85
+                                * env;
+
+                        pt2(bx + helix_x + spine_sway, y)
+                    })
+                    .collect()
+            }
+            WaveMode::CyberOcean => {
+                let x_min = -self.width * 0.5;
+                let x_max = self.width * 0.5;
+                let by = self.base_y();
+                let phase_offset = self.phase + phase_shift + self.phase_spread * self.index as f32;
+
+                (0..=steps)
+                    .map(|i| {
+                        let t = i as f32 / steps as f32;
+                        let x = x_min + (x_max - x_min) * t;
+                        let env = envelope(t);
+
+                        let wave_y = (x * self.frequency + phase_offset).sin() * (amp * 0.75) * env;
+                        let crest_y =
+                            (x * self.frequency * harm - phase_offset * 0.8 + idx_norm * TAU).cos()
+                                * (h_amp * 0.75)
+                                * env;
+                        let surge_x =
+                            (x * self.frequency + phase_offset).cos() * (h_amp * 0.25) * env;
+
+                        pt2(x + surge_x, by + wave_y + crest_y)
+                    })
+                    .collect()
+            }
+        }
     }
 }
 
@@ -269,60 +407,38 @@ impl AnimatedObject for WaveLine {
     fn update(&mut self, win_rect: &Rect, timecode: &TimeCode) {
         self.width = win_rect.w();
         self.height = win_rect.h();
-
         self.phase += timecode.get_delta_time() * self.speed * TAU;
         self.amplitude_current = self.amplitude_base;
     }
 
     fn draw(&self, draw: &Draw) {
-        let y_steps = 32.max((self.height / 20.0) as i32);
-        let y_min = -self.height / 2.0;
-        let y_max = self.height / 2.0;
-        let base_x = self.base_x();
-        let harm = self.harmonic.max(1) as f32;
+        let active_weight = self.thickness;
+        let pts = self.sample_ribbon(0.0, 1.0);
 
-        let points = (0..=y_steps).map(|i| {
-            let t = i as f32 / y_steps as f32;
-            let y = y_min + (y_max - y_min) * t;
-
-            // Edge decay envelope — amplitude tapers off at top and bottom
-            let decay_t = if self.decay < 1.0 {
-                // smoothstep at edges
-                let edge = 0.15;
-                let lower = smoothstep(0.0, edge, t);
-                let upper = smoothstep(1.0, 1.0 - edge, t);
-                lower * upper
-            } else {
-                1.0
-            };
-            let decay_env = 1.0 - (1.0 - decay_t) * (1.0 - self.decay);
-            let phase_offset = self.phase + self.phase_spread * self.index as f32;
-            // Primary vertical wave (with harmonic multiplier)
-            let x_v = (y * self.frequency * harm + phase_offset).sin()
-                * self.amplitude_current
-                * decay_env;
-            // Secondary horizontal / Lissajous axis
-            let x_h = (y * phase_offset * 0.5).cos() * self.h_amplitude;
-
-            pt2(base_x + x_v + x_h, y)
-        });
-
-        if self.visible {
-            draw.polyline()
-                .weight(self.thickness)
-                .color(self.color)
-                .points(points);
-        }
+        draw.polyline()
+            .weight(active_weight)
+            .color(self.color)
+            .points(pts.iter().copied());
     }
 
     fn shape(&self) -> ObjectShape {
-        let half_w = self.amplitude_current.abs() + self.h_amplitude.abs() + self.thickness * 0.5;
-        ObjectShape::Rect(Rect::from_x_y_w_h(
-            self.base_x(),
-            0.0,
-            half_w * 2.0,
-            self.height,
-        ))
+        let span_amp =
+            (self.amplitude_current.abs() + self.h_amplitude.abs() * 0.5 + self.thickness)
+                .max(12.0);
+        match self.mode {
+            WaveMode::CyberOcean => ObjectShape::Rect(Rect::from_x_y_w_h(
+                0.0,
+                self.base_y(),
+                self.width,
+                span_amp * 1.4,
+            )),
+            _ => ObjectShape::Rect(Rect::from_x_y_w_h(
+                self.base_x(),
+                0.0,
+                span_amp * 1.4,
+                self.height,
+            )),
+        }
     }
 
     fn color(&self) -> Srgba {

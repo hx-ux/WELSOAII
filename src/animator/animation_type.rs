@@ -73,3 +73,14 @@ pub enum MirageMode {
     #[strum(to_string = "Attractor Web")]
     AttractorWeb,
 }
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Serialize, Deserialize, Default, Display, EnumIter)]
+pub enum WaveMode {
+    #[default]
+    #[strum(to_string = "Aurora Silk")]
+    AuroraSilk,
+    #[strum(to_string = "DNA Braid")]
+    DnaBraid,
+    #[strum(to_string = "Cyber Ocean")]
+    CyberOcean,
+}
