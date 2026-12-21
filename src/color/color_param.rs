@@ -3,7 +3,7 @@ use crate::{
     modulator::Modulator,
     parameters::ModulatedParam,
 };
-use nannou::prelude::{Srgba, egui};
+use nannou::prelude::{Alpha, Mix, Srgba, egui};
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
 
@@ -21,6 +21,7 @@ pub struct ColorParam {
     pub col_a: ModulatedParam,
     pub mode: ColorMode,
     pub palette: ColorPalette,
+    pub palette_mix: ModulatedParam,
 }
 
 impl Default for ColorParam {
@@ -32,6 +33,7 @@ impl Default for ColorParam {
             col_a: ModulatedParam::new(255.0, 0.0, 255.0, "Alpha", "alpha"),
             mode: ColorMode::Solid,
             palette: ColorPalette::default(),
+            palette_mix: ModulatedParam::new(0.0, 0.0, 1.0, "Mix palette", "mix_palette"),
         }
     }
 }
@@ -45,6 +47,7 @@ impl ColorParam {
             col_a: ModulatedParam::new(255.0, 0.0, 255.0, "Alpha", "alpha"),
             mode: ColorMode::Palette,
             palette,
+            palette_mix: ModulatedParam::new(0.0, 0.0, 1.0, "Mix palette", "mix_palette"),
         }
     }
 
@@ -85,6 +88,7 @@ impl ColorParam {
                                         .changed();
                                 }
                             });
+                        changed |= self.palette_mix.slider_ui(ui, mods);
                         PaletteStrip::new(self.palette).show(ui);
                     }
                 }
@@ -104,7 +108,20 @@ impl ColorParam {
         }
 
         let palette = self.palette.as_slice();
-        palette[index % palette.len()]
+        let curr_index = index % palette.len();
+        let prev = if curr_index == 0 {
+            palette.len() - 1
+        } else {
+            curr_index - 1
+        };
+
+        let mut curr_color = palette[curr_index];
+
+        if palette.len() > 1 {
+            curr_color = curr_color.mix(&palette[prev], self.palette_mix.value());
+        }
+
+        curr_color
     }
 
     pub fn modulated_params_mut(&mut self) -> Vec<&mut ModulatedParam> {
@@ -113,6 +130,7 @@ impl ColorParam {
             &mut self.col_g,
             &mut self.col_b,
             &mut self.col_a,
+            &mut self.palette_mix,
         ]
     }
 }
