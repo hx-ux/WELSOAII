@@ -35,7 +35,6 @@ struct Model {
 
 fn model(app: &App) -> Model {
     let logger = AppLogger::default();
-
     let global_settings = AppSettings::load_or_default(&logger);
 
     app.set_update_rate(global_settings.framerate.value);
@@ -50,14 +49,12 @@ fn model(app: &App) -> Model {
         .view(view)
         .key_pressed(key_pressed)
         .primary()
-        // TODO add Settings
-        .always_on_top(false)
+        .always_on_top(global_settings.always_on_top)
         .build();
 
     logger.log("Application started", Severity::Info);
 
     let win_rect = app.window_rect();
-
     let receivers = ReceiverGridManager::load_or_default(logger.clone());
 
     let mut animator = Animator::new(&win_rect, receivers, logger.clone());
