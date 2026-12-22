@@ -208,6 +208,9 @@ fn key_pressed(app: &App, model: &mut Model, key: KeyCode) {
         }
         KeyCode::KeyP => model.global_settings.app_mode = AppMode::Presentation,
         KeyCode::KeyE => model.global_settings.app_mode = AppMode::Edit,
+        KeyCode::KeyD => model.device_modal_open = !model.device_modal_open,
+        KeyCode::KeyS => model.settings_modal_open = !model.settings_modal_open,
+        KeyCode::KeyL => model.log_modal_open = !model.log_modal_open,
         _ => (),
     }
 }
