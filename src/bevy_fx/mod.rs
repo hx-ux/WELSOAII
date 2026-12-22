@@ -7,12 +7,13 @@ use bevy::{
     asset::{load_internal_asset, uuid_handle},
     camera::Hdr,
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
+    ecs::system::SystemState,
     mesh::MeshVertexBufferLayoutRef,
     post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter},
     render::{
         render_resource::{
-            AsBindGroup, AsBindGroupShaderType, BlendState, PolygonMode,
-            RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+            AsBindGroup, AsBindGroupShaderType, BlendState, PolygonMode, RenderPipelineDescriptor,
+            ShaderType, SpecializedMeshPipelineError,
         },
         texture::GpuImage,
         view::Msaa,
@@ -226,13 +227,7 @@ impl Default for BevyFxSettings {
             bloom_enabled: true,
             bloom_mode: BevyBloomMode::EnergyConserving,
             bloom_intensity: ModulatedParam::new(0.25, 0.0, 1.2, "Bloom Intensity", "bloom_int"),
-            bloom_low_freq_boost: ModulatedParam::new(
-                0.7,
-                0.0,
-                1.0,
-                "Low-Freq Boost",
-                "bloom_lfb",
-            ),
+            bloom_low_freq_boost: ModulatedParam::new(0.7, 0.0, 1.0, "Low-Freq Boost", "bloom_lfb"),
             bloom_low_freq_curvature: ConstantParam::new(
                 0.95,
                 0.0,
@@ -240,13 +235,7 @@ impl Default for BevyFxSettings {
                 "Boost Curvature",
                 "bloom_lfc",
             ),
-            bloom_high_pass_freq: ConstantParam::new(
-                1.0,
-                0.05,
-                1.0,
-                "High-Pass Freq",
-                "bloom_hpf",
-            ),
+            bloom_high_pass_freq: ConstantParam::new(1.0, 0.05, 1.0, "High-Pass Freq", "bloom_hpf"),
             bloom_threshold: ModulatedParam::new(0.45, 0.0, 3.0, "Prefilter Threshold", "bloom_th"),
             bloom_threshold_softness: ConstantParam::new(
                 0.25,
@@ -277,11 +266,13 @@ impl BevyFxSettings {
             low_frequency_boost: self.bloom_low_freq_boost.value(),
             low_frequency_boost_curvature: self.bloom_low_freq_curvature.value,
             high_pass_frequency: self.bloom_high_pass_freq.value,
+
             prefilter: BloomPrefilter {
                 threshold: self.bloom_threshold.value(),
                 threshold_softness: self.bloom_threshold_softness.value,
             },
             composite_mode: self.bloom_mode.to_bevy(),
+
             ..Bloom::default()
         }
     }
@@ -375,31 +366,6 @@ impl BevyFxSettings {
     pub fn ui(&mut self, ui: &mut egui::Ui, modulators: &[Box<dyn Modulator>]) -> bool {
         let mut changed = false;
 
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Quick Presets:");
-            if ui.button("Neon Bloom").clicked() {
-                self.hdr_enabled = true;
-                self.bloom_enabled = true;
-                self.bloom_mode = BevyBloomMode::EnergyConserving;
-                self.bloom_intensity.reset();
-                self.tonemapping = BevyTonemapping::None;
-                changed = true;
-            }
-            if ui.button("Laser Overdrive").clicked() {
-                self.hdr_enabled = true;
-                self.bloom_enabled = true;
-                self.bloom_mode = BevyBloomMode::Additive;
-                self.tonemapping = BevyTonemapping::AcesFitted;
-                changed = true;
-            }
-            if ui.button("Clean SDR").clicked() {
-                self.hdr_enabled = false;
-                self.bloom_enabled = false;
-                self.trail_persistence.reset();
-                changed = true;
-            }
-        });
-
         ui.separator();
 
         ui.horizontal(|ui| {
@@ -412,7 +378,9 @@ impl BevyFxSettings {
                     egui::Checkbox::new(&mut self.bloom_enabled, "Post-Process Bloom"),
                 )
                 .changed();
-            changed |= ui.checkbox(&mut self.deband_dither, "Deband Dither").changed();
+            changed |= ui
+                .checkbox(&mut self.deband_dither, "Deband Dither")
+                .changed();
         });
 
         ui.horizontal(|ui| {
