@@ -16,7 +16,6 @@ pub struct AppSettings {
     pub view_window_size: (u32, u32),
     pub app_mode: AppMode,
     pub control_windows_opacity: ConstantParam<u8>,
-    pub fully_transparent: bool,
 }
 
 impl Default for AppSettings {
@@ -26,7 +25,6 @@ impl Default for AppSettings {
             view_window_size: (1000, 1000),
             app_mode: AppMode::Edit,
             control_windows_opacity: ConstantParam::new(200, 1, 255, "Opacity", "opacity"),
-            fully_transparent: false,
         }
     }
 }
@@ -105,10 +103,6 @@ impl AppSettings {
 
         changed |= self.control_windows_opacity.slider_ui(ui);
         changed |= self.framerate.drag_ui(ui);
-
-        changed |= ui
-            .checkbox(&mut self.fully_transparent, "transparent")
-            .changed();
 
         if ui.button("Save Settings").clicked() {
             match FileManager::save_app_settings(self) {

@@ -53,6 +53,7 @@ fn model(app: &App) -> Model {
         // TODO add Settings
         .always_on_top(false)
         .build();
+
     logger.log("Application started", Severity::Info);
 
     let win_rect = app.window_rect();
@@ -95,7 +96,6 @@ fn render_ui(app: &App, model: &mut Model, win_rect: &Rect) {
     crate::ui::style_injector::apply_custom_style(
         &ctx,
         model.global_settings.control_windows_opacity.value,
-        model.global_settings.fully_transparent,
     );
 
     let mut viewport_ui = egui::Ui::new(
@@ -216,7 +216,6 @@ fn key_pressed(app: &App, model: &mut Model, key: KeyCode) {
 }
 
 fn exit(_app: &App, mut model: Model) {
-    // model.animator.receivers.save_if_dirty();
     model.animator.receivers.disconnect_all();
 }
 

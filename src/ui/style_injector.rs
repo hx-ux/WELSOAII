@@ -10,13 +10,13 @@ use std::{collections::BTreeMap, sync::Once};
 
 static FONTS_INIT: Once = Once::new();
 
-pub fn apply_custom_style(ctx: &Context, opacity: u8, transparent: bool) {
+pub fn apply_custom_style(ctx: &Context, opacity: u8) {
     FONTS_INIT.call_once(|| {
         setup_fonts(ctx);
     });
 
     let mut style = Style {
-        visuals: setup_visuals(opacity, transparent),
+        visuals: setup_visuals(opacity),
         text_styles: setup_text_styles(),
         ..Default::default()
     };
@@ -78,14 +78,10 @@ pub fn mono_font(size: f32) -> FontId {
     FontId::new(size, FontFamily::Monospace)
 }
 
-fn setup_visuals(opacity: u8, transparent: bool) -> Visuals {
+fn setup_visuals(opacity: u8) -> Visuals {
     let mut visuals = Visuals::dark();
 
-    if transparent {
-        visuals.panel_fill = Color32::TRANSPARENT;
-    } else {
-        visuals.panel_fill = Color32::from_rgba_unmultiplied(12, 14, 18, opacity);
-    }
+    visuals.panel_fill = Color32::from_rgba_unmultiplied(12, 14, 18, opacity);
 
     visuals.window_corner_radius = custom_rounding::window();
 
