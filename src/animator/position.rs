@@ -107,6 +107,7 @@ impl PositionParam {
 
     pub fn transform_shape(&self, shape: ObjectShape) -> Option<ObjectShape> {
         let scale = self.scale_factor();
+
         if scale <= 0.0 {
             return None;
         }
@@ -114,8 +115,8 @@ impl PositionParam {
             return Some(shape);
         }
 
-        let angle_rad = self.rotation_radians();
-        let (sin_a, cos_a) = angle_rad.sin_cos();
+        let angle = self.rotation_radians();
+        let (sin_a, cos_a) = angle.sin_cos();
         let is_axis_aligned = sin_a.abs() < 1e-6 && cos_a > 0.0;
 
         let transformed = match shape {
@@ -131,19 +132,53 @@ impl PositionParam {
                     ObjectShape::RotatedRect {
                         center,
                         size,
-                        angle_rad,
+                        angle,
                     }
                 }
             }
             ObjectShape::RotatedRect {
                 center,
                 size,
-                angle_rad: inner_angle,
+                angle: inner_angle,
             } => ObjectShape::RotatedRect {
                 center: self.transform_point(center),
                 size: size * scale,
-                angle_rad: inner_angle + angle_rad,
+                angle: inner_angle + angle,
             },
+            ObjectShape::Ring {
+                center,
+                radius,
+                thickness,
+            } => ObjectShape::Ring {
+                center: self.transform_point(center),
+                radius: radius * scale,
+                thickness,
+            },
+            ObjectShape::Polyline { points, thickness } => {
+                let center = if !points.is_empty() {
+                    let sum: Vec2 = points.iter().sum();
+                    sum / points.len() as f32
+                } else {
+                    Vec2::ZERO
+                };
+
+                let (sin, cos) = angle.sin_cos();
+
+                let transformed_points: Vec<Vec2> = points
+                    .into_iter()
+                    .map(|pt| {
+                        let local = (pt - center) * scale;
+                        let rotated =
+                            Vec2::new(local.x * cos - local.y * sin, local.x * sin + local.y * cos);
+                        rotated + center
+                    })
+                    .collect();
+
+                ObjectShape::Polyline {
+                    points: transformed_points,
+                    thickness,
+                }
+            }
         };
 
         Some(transformed)

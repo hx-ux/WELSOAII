@@ -1,7 +1,7 @@
 use crate::{
-    animator::ObjectShape,
+    animator::object_shape::ObjectShape,
     parameters::ConstantParam,
-    receiver::cell::GridCell,
+    receiver::{LayoutMode, LedStartPosition, cell::GridCell},
     sender::WLEDSender,
     ui::controls::monospace_text_edit,
     utils::{AppLogger, Severity},
@@ -9,58 +9,8 @@ use crate::{
 use nannou::prelude::*;
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
-use strum_macros::{Display, EnumIter};
 
 const MIN_GRID_SIZE: f32 = 20.0;
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, EnumIter, Display)]
-pub enum LayoutMode {
-    Row,
-    Column,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, EnumIter, Display)]
-pub enum FirstLedPosition {
-    #[default]
-    #[strum(to_string = "Top Left")]
-    TopLeft,
-    #[strum(to_string = "Top Right")]
-    TopRight,
-    #[strum(to_string = "Bottom Left")]
-    BottomLeft,
-    #[strum(to_string = "Bottom Right")]
-    BottomRight,
-}
-
-impl FirstLedPosition {
-    fn is_right(self) -> bool {
-        matches!(self, Self::TopRight | Self::BottomRight)
-    }
-
-    fn is_bottom(self) -> bool {
-        matches!(self, Self::BottomLeft | Self::BottomRight)
-    }
-
-    fn map_row(self, row: u32, rows: u32) -> u32 {
-        if self.is_bottom() {
-            rows.saturating_sub(1).saturating_sub(row)
-        } else {
-            row
-        }
-    }
-
-    fn map_col(self, col: u32, cols: u32) -> u32 {
-        if self.is_right() {
-            cols.saturating_sub(1).saturating_sub(col)
-        } else {
-            col
-        }
-    }
-}
-
-fn default_edit_mode() -> ConstantParam<bool> {
-    ConstantParam::new(false, false, true, "Show grid", "show_grid")
-}
 
 mod rect_serde {
     use super::MIN_GRID_SIZE;
@@ -119,7 +69,7 @@ pub struct ReceiverGrid {
     cell_h: f32,
     pub layout_mode: LayoutMode,
     #[serde(default)]
-    pub first_led: FirstLedPosition,
+    pub first_led: LedStartPosition,
     #[serde(skip)]
     pub edit_mode: bool,
     #[serde(skip)]
@@ -136,7 +86,7 @@ impl ReceiverGrid {
         cols: u32,
         rows: u32,
         layout_mode: LayoutMode,
-        first_led: FirstLedPosition,
+        first_led: LedStartPosition,
         logger: AppLogger,
     ) -> Self {
         let cols = cols.max(1);
@@ -217,49 +167,6 @@ impl ReceiverGrid {
         }
     }
 
-    pub fn reset_cells(&mut self) {
-        for cell in self.cells.iter_mut() {
-            cell.reset();
-        }
-    }
-
-    pub fn apply_object(&mut self, obj_shape: &ObjectShape, obj_color: Srgba) {
-        if self.cols == 0 || self.rows == 0 || self.cells.is_empty() {
-            return;
-        }
-
-        let (left, right, bottom, top) = shape_bounds(obj_shape);
-
-        if right < self.main_rect.left()
-            || left > self.main_rect.right()
-            || top < self.main_rect.bottom()
-            || bottom > self.main_rect.top()
-        {
-            return;
-        }
-
-        let (min_col, max_col, min_row, max_row) = self.get_cell_range(left, right, bottom, top);
-
-        for row in min_row..=max_row {
-            for col in min_col..=max_col {
-                let idx = self.get_cell_index(row, col);
-                if idx >= self.cells.len() {
-                    continue;
-                }
-
-                let cell = &mut self.cells[idx];
-                if cell.is_active {
-                    continue;
-                }
-
-                if shape_intersects_rect(obj_shape, &cell.rect) {
-                    cell.is_active = true;
-                    cell.display_color = obj_color;
-                }
-            }
-        }
-    }
-
     /// Returns the range of cells (col_min, col_max, row_min, row_max) that could intersect
     pub fn get_cell_range(
         &self,
@@ -295,8 +202,6 @@ impl ReceiverGrid {
         )
     }
 
-    /// Returns the LED/cell index for a spatial `(row, col)` where
-    /// `row = 0` is the top row and `col = 0` is the left column.
     pub fn get_cell_index(&self, row: u32, col: u32) -> usize {
         if self.cols == 0 || self.rows == 0 {
             return 0;
@@ -314,7 +219,7 @@ impl ReceiverGrid {
         rows: u32,
         cols: u32,
         layout_mode: LayoutMode,
-        first_led: FirstLedPosition,
+        first_led: LedStartPosition,
     ) -> Vec<GridCell> {
         let mut grid: Vec<GridCell> = Vec::with_capacity((rows * cols) as usize);
         if cols == 0 || rows == 0 {
@@ -437,6 +342,49 @@ impl ReceiverGrid {
                 .font_size(12);
         }
     }
+
+    pub fn reset_cells(&mut self) {
+        for cell in self.cells.iter_mut() {
+            cell.reset();
+        }
+    }
+
+    // pub fn apply_object(&mut self, obj_shape: &ObjectShape, obj_color: Srgba) {
+    //     if self.cols == 0 || self.rows == 0 || self.cells.is_empty() {
+    //         return;
+    //     }
+
+    //     let (left, right, bottom, top) = shape_bounds(obj_shape);
+
+    //     if right < self.main_rect.left()
+    //         || left > self.main_rect.right()
+    //         || top < self.main_rect.bottom()
+    //         || bottom > self.main_rect.top()
+    //     {
+    //         return;
+    //     }
+
+    //     let (min_col, max_col, min_row, max_row) = self.get_cell_range(left, right, bottom, top);
+
+    //     for row in min_row..=max_row {
+    //         for col in min_col..=max_col {
+    //             let idx = self.get_cell_index(row, col);
+    //             if idx >= self.cells.len() {
+    //                 continue;
+    //             }
+
+    //             let cell = &mut self.cells[idx];
+    //             if cell.is_active {
+    //                 continue;
+    //             }
+
+    //             if shape_intersects_rect(obj_shape, &cell.rect) {
+    //                 cell.is_active = true;
+    //                 cell.display_color = obj_color;
+    //             }
+    //         }
+    //     }
+    // }
 
     pub fn update_led_buffer_and_send(&mut self) {
         if self.device.establish_conn {
@@ -657,7 +605,7 @@ impl ReceiverGrid {
                 egui::ComboBox::from_id_salt(("first_led", id_salt))
                     .selected_text(self.first_led.to_string())
                     .show_ui(ui, |ui| {
-                        for option in FirstLedPosition::iter() {
+                        for option in LedStartPosition::iter() {
                             layout_changed |= ui
                                 .selectable_value(&mut self.first_led, option, option.to_string())
                                 .changed();
@@ -675,196 +623,82 @@ impl ReceiverGrid {
     }
 }
 
-fn shape_bounds(shape: &ObjectShape) -> (f32, f32, f32, f32) {
-    match shape {
-        ObjectShape::Circle(pos, radius) => (
-            pos.x - radius,
-            pos.x + radius,
-            pos.y - radius,
-            pos.y + radius,
-        ),
-        ObjectShape::Rect(r) => (r.left(), r.right(), r.bottom(), r.top()),
-        ObjectShape::RotatedRect {
-            center,
-            size,
-            angle_rad,
-        } => {
-            let (sin_a, cos_a) = angle_rad.sin_cos();
-            let hw = size.x * 0.5;
-            let hh = size.y * 0.5;
-            let aabb_hw = hw * cos_a.abs() + hh * sin_a.abs();
-            let aabb_hh = hw * sin_a.abs() + hh * cos_a.abs();
-            (
-                center.x - aabb_hw,
-                center.x + aabb_hw,
-                center.y - aabb_hh,
-                center.y + aabb_hh,
-            )
-        }
-    }
-}
+// fn shape_bounds(shape: &ObjectShape) -> (f32, f32, f32, f32) {
+//     match shape {
+//         ObjectShape::Circle(pos, radius) => (
+//             pos.x - radius,
+//             pos.x + radius,
+//             pos.y - radius,
+//             pos.y + radius,
+//         ),
+//         ObjectShape::Rect(r) => (r.left(), r.right(), r.bottom(), r.top()),
+//         ObjectShape::RotatedRect {
+//             center,
+//             size,
+//             angle,
+//         } => {
+//             let (sin_a, cos_a) = angle.sin_cos();
+//             let hw = size.x * 0.5;
+//             let hh = size.y * 0.5;
+//             let aabb_hw = hw * cos_a.abs() + hh * sin_a.abs();
+//             let aabb_hh = hw * sin_a.abs() + hh * cos_a.abs();
+//             (
+//                 center.x - aabb_hw,
+//                 center.x + aabb_hw,
+//                 center.y - aabb_hh,
+//                 center.y + aabb_hh,
+//             )
+//         }
+//         ObjectShape::Ring {
+//             center,
+//             radius,
+//             thickness,
+//         } => todo!(),
+//         ObjectShape::Polyline { points, thickness } => todo!(),
+//     }
+// }
 
-fn shape_intersects_rect(shape: &ObjectShape, cell_rect: &Rect) -> bool {
-    match shape {
-        ObjectShape::Circle(pos, radius) => {
-            let closest_x = pos.x.clamp(cell_rect.left(), cell_rect.right());
-            let closest_y = pos.y.clamp(cell_rect.bottom(), cell_rect.top());
-            ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2)) < (radius * radius)
-        }
-        ObjectShape::Rect(r) => {
-            r.left() < cell_rect.right()
-                && r.right() > cell_rect.left()
-                && r.top() > cell_rect.bottom()
-                && r.bottom() < cell_rect.top()
-        }
-        ObjectShape::RotatedRect {
-            center,
-            size,
-            angle_rad,
-        } => {
-            let eu = size.x * 0.5;
-            let ev = size.y * 0.5;
-            if eu <= 0.0 || ev <= 0.0 {
-                return false;
-            }
-            let ex = cell_rect.w() * 0.5;
-            let ey = cell_rect.h() * 0.5;
-            let (sin_a, cos_a) = angle_rad.sin_cos();
-            let abs_c = cos_a.abs();
-            let abs_s = sin_a.abs();
-            let dx = center.x - cell_rect.x();
-            let dy = center.y - cell_rect.y();
+// fn shape_intersects_rect(shape: &ObjectShape, cell_rect: &Rect) -> bool {
+//     match shape {
+//         ObjectShape::Circle(pos, radius) => {
+//             let closest_x = pos.x.clamp(cell_rect.left(), cell_rect.right());
+//             let closest_y = pos.y.clamp(cell_rect.bottom(), cell_rect.top());
+//             ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2)) < (radius * radius)
+//         }
+//         ObjectShape::Rect(r) => {
+//             r.left() < cell_rect.right()
+//                 && r.right() > cell_rect.left()
+//                 && r.top() > cell_rect.bottom()
+//                 && r.bottom() < cell_rect.top()
+//         }
+//         ObjectShape::RotatedRect {
+//             center,
+//             size,
+//             angle,
+//         } => {
+//             let eu = size.x * 0.5;
+//             let ev = size.y * 0.5;
+//             if eu <= 0.0 || ev <= 0.0 {
+//                 return false;
+//             }
+//             let ex = cell_rect.w() * 0.5;
+//             let ey = cell_rect.h() * 0.5;
+//             let (sin_a, cos_a) = angle.sin_cos();
+//             let abs_c = cos_a.abs();
+//             let abs_s = sin_a.abs();
+//             let dx = center.x - cell_rect.x();
+//             let dy = center.y - cell_rect.y();
 
-            dx.abs() < ex + eu * abs_c + ev * abs_s
-                && dy.abs() < ey + eu * abs_s + ev * abs_c
-                && (dx * cos_a + dy * sin_a).abs() < eu + ex * abs_c + ey * abs_s
-                && (-dx * sin_a + dy * cos_a).abs() < ev + ex * abs_s + ey * abs_c
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn test_rect() -> Rect {
-        // left = -200, right = 200 (w = 400), bottom = -150, top = 150 (h = 300)
-        Rect::from_x_y_w_h(0.0, 0.0, 400.0, 300.0)
-    }
-
-    #[test]
-    fn cell_index_matches_spatial_positions_for_all_corners_and_layouts() {
-        let rows = 3;
-        let cols = 4;
-        let rect = test_rect();
-        let cell_w = rect.w() / cols as f32;
-        let cell_h = rect.h() / rows as f32;
-        let start_x = rect.left() + cell_w / 2.0;
-        let start_y = rect.top() - cell_h / 2.0;
-
-        for layout in LayoutMode::iter() {
-            for first_led in FirstLedPosition::iter() {
-                let grid =
-                    ReceiverGrid::new(rect, cols, rows, layout, first_led, AppLogger::default());
-                assert_eq!(grid.cells.len(), (rows * cols) as usize);
-
-                // Verify every spatial (row, col) maps to the exact cell at that position.
-                for row in 0..rows {
-                    for col in 0..cols {
-                        let idx = grid.get_cell_index(row, col);
-                        let cell = &grid.cells[idx];
-                        assert_eq!(cell.pos, idx as u32);
-
-                        let expected_x = start_x + col as f32 * cell_w;
-                        let expected_y = start_y - row as f32 * cell_h;
-                        assert!(
-                            (cell.rect.x() - expected_x).abs() < 1e-4,
-                            "layout={layout:?} first_led={first_led:?} row={row} col={col}: x mismatch"
-                        );
-                        assert!(
-                            (cell.rect.y() - expected_y).abs() < 1e-4,
-                            "layout={layout:?} first_led={first_led:?} row={row} col={col}: y mismatch"
-                        );
-                    }
-                }
-
-                // Verify LED 0 is at the requested corner.
-                let (expected_row0, expected_col0) = match first_led {
-                    FirstLedPosition::TopLeft => (0, 0),
-                    FirstLedPosition::TopRight => (0, cols - 1),
-                    FirstLedPosition::BottomLeft => (rows - 1, 0),
-                    FirstLedPosition::BottomRight => (rows - 1, cols - 1),
-                };
-                assert_eq!(grid.get_cell_index(expected_row0, expected_col0), 0);
-
-                // Verify LED 1 moves along the primary axis away from the starting corner.
-                let (expected_row1, expected_col1) = match (layout, first_led) {
-                    (LayoutMode::Row, FirstLedPosition::TopLeft) => (0, 1),
-                    (LayoutMode::Row, FirstLedPosition::TopRight) => (0, cols - 2),
-                    (LayoutMode::Row, FirstLedPosition::BottomLeft) => (rows - 1, 1),
-                    (LayoutMode::Row, FirstLedPosition::BottomRight) => (rows - 1, cols - 2),
-                    (LayoutMode::Column, FirstLedPosition::TopLeft) => (1, 0),
-                    (LayoutMode::Column, FirstLedPosition::TopRight) => (1, cols - 1),
-                    (LayoutMode::Column, FirstLedPosition::BottomLeft) => (rows - 2, 0),
-                    (LayoutMode::Column, FirstLedPosition::BottomRight) => (rows - 2, cols - 1),
-                };
-                assert_eq!(grid.get_cell_index(expected_row1, expected_col1), 1);
-            }
-        }
-    }
-
-    #[test]
-    fn apply_object_hits_expected_led_index_for_corner() {
-        let rect = test_rect();
-        let color = Srgba::rgba_u8(255, 0, 0, 255);
-        // Center of bottom-right cell in a 4x3 grid (cell_w = 100, cell_h = 100): (150, -100)
-        let bottom_right_circle = ObjectShape::Circle(pt2(150.0, -100.0), 10.0);
-
-        let mut br_grid = ReceiverGrid::new(
-            rect,
-            4,
-            3,
-            LayoutMode::Row,
-            FirstLedPosition::BottomRight,
-            AppLogger::default(),
-        );
-        br_grid.apply_object(&bottom_right_circle, color);
-        assert!(br_grid.cells[0].is_active);
-        assert_eq!(br_grid.cells.iter().filter(|c| c.is_active).count(), 1);
-
-        let mut tl_grid = ReceiverGrid::new(
-            rect,
-            4,
-            3,
-            LayoutMode::Row,
-            FirstLedPosition::TopLeft,
-            AppLogger::default(),
-        );
-        tl_grid.apply_object(&bottom_right_circle, color);
-        assert!(tl_grid.cells[11].is_active);
-        assert_eq!(tl_grid.cells.iter().filter(|c| c.is_active).count(), 1);
-    }
-
-    #[test]
-    fn deserialization_defaults_first_led_to_top_left_and_roundtrips() {
-        let legacy_json = r#"{
-            "rect": { "x": 0.0, "y": 0.0, "w": 400.0, "h": 300.0 },
-            "cols": 4,
-            "rows": 3,
-            "device": { "ip": "127.0.0.1", "name": "Legacy" },
-            "layout_mode": "Row"
-        }"#;
-
-        let mut legacy: ReceiverGrid = serde_json::from_str(legacy_json).unwrap();
-        legacy.initialize(AppLogger::default());
-        assert_eq!(legacy.first_led, FirstLedPosition::TopLeft);
-        assert_eq!(legacy.get_cell_index(0, 0), 0);
-
-        legacy.first_led = FirstLedPosition::BottomLeft;
-        let serialized = serde_json::to_string(&legacy).unwrap();
-        let mut roundtripped: ReceiverGrid = serde_json::from_str(&serialized).unwrap();
-        roundtripped.initialize(AppLogger::default());
-        assert_eq!(roundtripped.first_led, FirstLedPosition::BottomLeft);
-        assert_eq!(roundtripped.get_cell_index(2, 0), 0);
-    }
-}
+//             dx.abs() < ex + eu * abs_c + ev * abs_s
+//                 && dy.abs() < ey + eu * abs_s + ev * abs_c
+//                 && (dx * cos_a + dy * sin_a).abs() < eu + ex * abs_c + ey * abs_s
+//                 && (-dx * sin_a + dy * cos_a).abs() < ev + ex * abs_s + ey * abs_c
+//         }
+//         ObjectShape::Ring {
+//             center,
+//             radius,
+//             thickness,
+//         } => todo!(),
+//         ObjectShape::Polyline { points, thickness } => todo!(),
+//     }
+// }

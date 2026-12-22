@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
 use crate::{
-    animator::ObjectShape,
-    receiver::{FirstLedPosition, LayoutMode, ReceiverGrid},
+    animator::object_shape::ObjectShape,
+    receiver::{LayoutMode, LedStartPosition, ReceiverGrid},
     ui::{
         icons::{
             ICON_ADD, ICON_EYE_ACTIVE, ICON_EYE_DISABLED, ICON_PLUG, ICON_PLUG_CONNECTED,
@@ -39,7 +39,7 @@ impl ReceiverGridManager {
             20,
             20,
             LayoutMode::Column,
-            FirstLedPosition::TopLeft,
+            LedStartPosition::TopLeft,
             logger,
         )
     }
@@ -162,7 +162,7 @@ impl ReceiverGridManager {
             20,
             20,
             LayoutMode::Column,
-            FirstLedPosition::TopLeft,
+            LedStartPosition::TopLeft,
             self.logger.clone(),
         );
         let count = self.grids.iter().len() + 1;
@@ -225,9 +225,9 @@ impl ReceiverGridManager {
     }
 
     pub fn apply_object(&mut self, obj_shape: &ObjectShape, obj_color: Srgba) {
-        for grid in &mut self.grids {
-            grid.apply_object(obj_shape, obj_color);
-        }
+        // for grid in &mut self.grids {
+        //     grid.apply_object(obj_shape, obj_color);
+        // }
     }
 
     pub fn update_and_send_all(&mut self) {

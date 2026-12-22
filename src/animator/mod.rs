@@ -1,5 +1,7 @@
 use crate::{
-    animator::animation_type::AnimationType, modulator::Modulator, parameters::ModulatedParam,
+    animator::{animation_type::AnimationType, object_shape::ObjectShape},
+    modulator::Modulator,
+    parameters::ModulatedParam,
     timecode::TimeCode,
 };
 use anyhow::Result;
@@ -9,20 +11,11 @@ pub mod animation_type;
 #[allow(clippy::module_inception)]
 pub mod animator;
 mod animators;
+pub mod object_shape;
 pub mod position;
 
 pub use animator::Animator;
 pub use position::{Position, PositionParam};
-
-pub enum ObjectShape {
-    Circle(Vec2, f32),
-    Rect(Rect),
-    RotatedRect {
-        center: Vec2,
-        size: Vec2,
-        angle_rad: f32,
-    },
-}
 
 pub trait AnimatedObject {
     fn update(&mut self, win_rect: &Rect, clock: &TimeCode);
