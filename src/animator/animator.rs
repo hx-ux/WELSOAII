@@ -83,17 +83,35 @@ impl Animator {
 
         self.receivers.reset_all_cells();
 
-        for layer in self.active_animations.iter() {
-            if !layer.get_visibility() || layer.scale_factor() <= 0.0 {
+        for animators in self.active_animations.iter_mut() {
+            if !animators.get_visibility() || animators.scale_factor() <= 0.0 {
                 continue;
             }
 
-            for obj in layer.get_objects() {
-                let Some(obj_shape) = layer.transform_shape(obj.shape()) else {
-                    continue;
-                };
-                let obj_color = obj.color();
-                self.receivers.apply_object(&obj_shape, obj_color);
+            animators.update(win_rect, &self.timecode);
+            for obj in animators.get_objects() {
+                for grids in self.receivers.grids.iter() {
+                    let mut hit_cells: Vec<(usize, Srgba)> = Vec::new();
+                    let obj_shape = obj.shape();
+                    let obj_color = obj.color();
+
+                    let (left, right, bottom, top) = obj_shape.bounds();
+                    let (min_col, max_col, min_row, max_row) =
+                        grids.get_cell_range(left, right, bottom, top);
+
+                    for row in min_row..=max_row {
+                        for col in min_col..=max_col {
+                            let idx = grids.get_cell_index(row, col);
+                            if idx >= grids.cells.len() {
+                                continue;
+                            }
+
+                            if obj_shape.intersects_cell(&grids.cells[idx].rect) {
+                                hit_cells.push((idx, obj_color));
+                            }
+                        }
+                    }
+                }
             }
         }
         self.receivers.update_and_send_all();

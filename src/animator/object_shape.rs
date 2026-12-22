@@ -85,7 +85,7 @@ impl ObjectShape {
     }
 
     /// Tests whether this shape intersects a `ReceiverGrid` cell, respecting wireframe mode.
-    pub fn intersects_cell(&self, cell_rect: &Rect, wireframe: bool) -> bool {
+    pub fn intersects_cell(&self, cell_rect: &Rect) -> bool {
         let cell_center = cell_rect.xy();
         let cell_w = cell_rect.w();
         let cell_h = cell_rect.h();
@@ -96,15 +96,9 @@ impl ObjectShape {
                 if *radius <= 0.0 {
                     return false;
                 }
-                if !wireframe {
-                    let closest_x = pos.x.clamp(cell_rect.left(), cell_rect.right());
-                    let closest_y = pos.y.clamp(cell_rect.bottom(), cell_rect.top());
-                    ((pos.x - closest_x).powi(2) + (pos.y - closest_y).powi(2)) < (radius * radius)
-                } else {
-                    let dist = cell_center.distance(*pos);
-                    let half_band = (cell_min_dim * 0.65).max(2.0);
-                    (dist - *radius).abs() <= half_band
-                }
+                let dist = cell_center.distance(*pos);
+                let half_band = (cell_min_dim * 0.65).max(2.0);
+                (dist - *radius).abs() <= half_band
             }
             ObjectShape::Ring {
                 center,
@@ -121,13 +115,6 @@ impl ObjectShape {
             ObjectShape::Rect(r) => {
                 if r.w() <= 0.0 || r.h() <= 0.0 {
                     return false;
-                }
-                let inside = r.left() < cell_rect.right()
-                    && r.right() > cell_rect.left()
-                    && r.top() > cell_rect.bottom()
-                    && r.bottom() < cell_rect.top();
-                if !inside || !wireframe {
-                    return inside;
                 }
                 let band_x = cell_w.max(2.0);
                 let band_y = cell_h.max(2.0);
@@ -153,13 +140,9 @@ impl ObjectShape {
                 if local_x > hx || local_y > hy {
                     return false;
                 }
-                if !wireframe {
-                    true
-                } else {
-                    let band_x = cell_w.max(2.0);
-                    let band_y = cell_h.max(2.0);
-                    local_x >= (hx - band_x).max(0.0) || local_y >= (hy - band_y).max(0.0)
-                }
+                let band_x = cell_w.max(2.0);
+                let band_y = cell_h.max(2.0);
+                local_x >= (hx - band_x).max(0.0) || local_y >= (hy - band_y).max(0.0)
             }
             ObjectShape::Polyline { points, thickness } => {
                 if points.len() < 2 {
