@@ -154,31 +154,27 @@ impl PositionParam {
                 radius: radius * scale,
                 thickness,
             },
-            ObjectShape::Polyline { points, thickness } => {
-                let center = if !points.is_empty() {
-                    let sum: Vec2 = points.iter().sum();
-                    sum / points.len() as f32
-                } else {
-                    Vec2::ZERO
-                };
-
-                let (sin, cos) = angle.sin_cos();
-
-                let transformed_points: Vec<Vec2> = points
+            ObjectShape::Polyline { points, thickness } => ObjectShape::Polyline {
+                points: points
                     .into_iter()
-                    .map(|pt| {
-                        let local = (pt - center) * scale;
-                        let rotated =
-                            Vec2::new(local.x * cos - local.y * sin, local.x * sin + local.y * cos);
-                        rotated + center
+                    .map(|pt| self.transform_point(pt))
+                    .collect(),
+                thickness,
+            },
+            ObjectShape::Polylines { paths } => ObjectShape::Polylines {
+                paths: paths
+                    .into_iter()
+                    .map(|(points, thickness)| {
+                        (
+                            points
+                                .into_iter()
+                                .map(|pt| self.transform_point(pt))
+                                .collect(),
+                            thickness,
+                        )
                     })
-                    .collect();
-
-                ObjectShape::Polyline {
-                    points: transformed_points,
-                    thickness,
-                }
-            }
+                    .collect(),
+            },
         };
 
         Some(transformed)

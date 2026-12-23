@@ -81,33 +81,39 @@ impl Animator {
             animations.update(win_rect, &self.timecode);
         }
 
-        self.receivers.reset_all_cells();
+    self.receivers.reset_all_cells();
 
-        for animators in self.active_animations.iter_mut() {
-            if !animators.get_visibility() || animators.scale_factor() <= 0.0 {
+        for animator in self.active_animations.iter() {
+            if !animator.get_visibility() || animator.scale_factor() <= 0.0 {
                 continue;
             }
 
-            animators.update(win_rect, &self.timecode);
-            for obj in animators.get_objects() {
-                for grids in self.receivers.grids.iter() {
-                    let mut hit_cells: Vec<(usize, Srgba)> = Vec::new();
-                    let obj_shape = obj.shape();
-                    let obj_color = obj.color();
+            for obj in animator.get_objects() {
+                let Some(obj_shape) = animator.transform_shape(obj.shape()) else {
+                    continue;
+                };
+                let obj_color = obj.color();
+                let (left, right, bottom, top) = obj_shape.bounds();
 
-                    let (left, right, bottom, top) = obj_shape.bounds();
+                for grid in self.receivers.grids.iter_mut() {
                     let (min_col, max_col, min_row, max_row) =
-                        grids.get_cell_range(left, right, bottom, top);
+                        grid.get_cell_range(left, right, bottom, top);
 
                     for row in min_row..=max_row {
                         for col in min_col..=max_col {
-                            let idx = grids.get_cell_index(row, col);
-                            if idx >= grids.cells.len() {
+                            let idx = grid.get_cell_index(row, col);
+                            if idx >= grid.cells.len() {
                                 continue;
                             }
 
-                            if obj_shape.intersects_cell(&grids.cells[idx].rect) {
-                                hit_cells.push((idx, obj_color));
+                            let cell = &mut grid.cells[idx];
+                            if cell.is_active {
+                                continue;
+                            }
+
+                            if obj_shape.intersects_cell(&cell.rect) {
+                                cell.is_active = true;
+                                cell.display_color = obj_color;
                             }
                         }
                     }

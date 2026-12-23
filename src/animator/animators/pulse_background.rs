@@ -257,8 +257,8 @@ impl AnimatedObject for PulseBackgroundAnimator {
 
     fn shape(&self) -> ObjectShape {
         ObjectShape::Polyline {
-            points: self.ring_points(32),
-            thickness: 3.0,
+            points: self.ring_points(64),
+            thickness: 2.0,
         }
     }
 

@@ -422,22 +422,9 @@ impl AnimatedObject for WaveLine {
     }
 
     fn shape(&self) -> ObjectShape {
-        let span_amp =
-            (self.amplitude_current.abs() + self.h_amplitude.abs() * 0.5 + self.thickness)
-                .max(12.0);
-        match self.mode {
-            WaveMode::CyberOcean => ObjectShape::Rect(Rect::from_x_y_w_h(
-                0.0,
-                self.base_y(),
-                self.width,
-                span_amp * 1.4,
-            )),
-            _ => ObjectShape::Rect(Rect::from_x_y_w_h(
-                self.base_x(),
-                0.0,
-                span_amp * 1.4,
-                self.height,
-            )),
+        ObjectShape::Polyline {
+            points: self.sample_ribbon(0.0, 1.0),
+            thickness: self.thickness,
         }
     }
 
