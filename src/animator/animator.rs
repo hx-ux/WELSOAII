@@ -81,7 +81,7 @@ impl Animator {
             animations.update(win_rect, &self.timecode);
         }
 
-    self.receivers.reset_all_cells();
+        self.receivers.reset_all_cells();
 
         for animator in self.active_animations.iter() {
             if !animator.get_visibility() || animator.scale_factor() <= 0.0 {

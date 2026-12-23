@@ -26,7 +26,6 @@ pub struct AcidMirageSettings {
     pub tail_span: ModulatedParam,
     pub ribbon_width: ModulatedParam,
     pub beat_warp: ModulatedParam,
-    pub mirror_symmetry: ConstantParam<bool>,
     pub color: ColorParam,
     #[serde(default)]
     pub position: PositionParam,
@@ -48,8 +47,7 @@ impl AcidMirageSettings {
             turbulence: ModulatedParam::new(2.4, 0.3, 8.0, "Turbulence", "mirage_turbulence"),
             tail_span: ModulatedParam::new(0.95, 0.15, 2.5, "Tail Span", "mirage_tail_span"),
             ribbon_width: ModulatedParam::new(4.0, 1.0, 18.0, "Ribbon Width", "mirage_width"),
-            beat_warp: ModulatedParam::new(0.45, 0.0, 1.5, "Beat Warp", "mirage_beat_warp"),
-            mirror_symmetry: ConstantParam::new(true, false, true, "Mirror", "mirror"),
+            beat_warp: ModulatedParam::new(0.0, 0.0, 1.5, "Beat Warp", "mirage_beat_warp"),
             color: ColorParam::new_from_palette(ColorPalette::Neon),
             position: PositionParam::default(),
             dimension: *win_rect,
@@ -111,10 +109,6 @@ impl AnimatorSettings for AcidMirageSettings {
             self.hot_update();
         }
 
-        if self.mirror_symmetry.checkbox_ui(ui) {
-            self.hot_update();
-        }
-
         if self.color.ui(ui, modulators) {
             self.hot_update();
         }
@@ -158,7 +152,6 @@ impl AnimatorSettings for AcidMirageSettings {
         let tail_span = self.tail_span.value().max(0.05);
         let ribbon_width = self.ribbon_width.value().max(0.5);
         let beat_warp = self.beat_warp.value().max(0.0);
-        let mirror_symmetry = self.mirror_symmetry.value;
         let mode = self.mode;
 
         for (idx, serpent) in self.animator.iter_mut().enumerate() {
@@ -171,7 +164,6 @@ impl AnimatorSettings for AcidMirageSettings {
             serpent.tail_span = tail_span;
             serpent.ribbon_width = ribbon_width;
             serpent.beat_warp = beat_warp;
-            serpent.mirror_symmetry = mirror_symmetry;
             serpent.color = self.color.value_mapped(idx);
             serpent.twin_color = self.color.value_mapped(idx + 3);
             serpent.visible = self.visible;
@@ -236,7 +228,6 @@ pub struct MirageSerpent {
     pub tail_span: f32,
     pub ribbon_width: f32,
     pub beat_warp: f32,
-    pub mirror_symmetry: bool,
     pub color: Srgba,
     pub twin_color: Srgba,
     pub phase: f32,
@@ -261,7 +252,6 @@ impl MirageSerpent {
             tail_span: settings.tail_span.value().max(0.05),
             ribbon_width: settings.ribbon_width.value().max(0.5),
             beat_warp: settings.beat_warp.value().max(0.0),
-            mirror_symmetry: settings.mirror_symmetry.value,
             color: settings.color.value_mapped(index),
             twin_color: settings.color.value_mapped(index + 3),
             phase: 0.0,
@@ -358,38 +348,36 @@ impl AnimatedObject for MirageSerpent {
             return;
         }
 
+        draw.polyline()
+            .weight(self.ribbon_width)
+            .color(self.color)
+            .points(self.generate_serpents());
+    }
+
+    fn shape(&self) -> ObjectShape {
+        ObjectShape::Polyline {
+            points: self.generate_serpents(),
+            thickness: self.ribbon_width,
+        }
+    }
+
+    fn color(&self) -> Srgba {
+        self.color
+    }
+}
+
+impl MirageSerpent {
+    pub fn generate_serpents(&self) -> Vec<Point2> {
         let idx_norm = self.index as f32 / self.total.max(1) as f32;
 
         let steps = self.trail_steps.max(4);
 
-        let trail_pts: Vec<Point2> = (0..=steps)
+        (0..=steps)
             .map(|i| {
                 let frac = i as f32 / steps as f32;
                 let sample_t = self.phase - frac * self.tail_span;
                 self.sample_trajectory(sample_t, idx_norm)
             })
-            .collect();
-
-        draw.polyline()
-            .weight(self.ribbon_width)
-            .color(self.color)
-            .points(trail_pts.iter().copied());
-
-        // Mirror
-        if self.mirror_symmetry {
-            let mirror_pts: Vec<Point2> = trail_pts.iter().map(|&p| pt2(-p.x, -p.y)).collect();
-            draw.polyline()
-                .weight((self.ribbon_width * 0.85).max(0.8))
-                .color(self.color)
-                .points(mirror_pts);
-        }
-    }
-
-    fn shape(&self) -> ObjectShape {
-        ObjectShape::Circle(self.head_pos, self.active_radius)
-    }
-
-    fn color(&self) -> Srgba {
-        self.color
+            .collect()
     }
 }
