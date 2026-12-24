@@ -1,6 +1,4 @@
 use crate::{
-    animator::object_shape::ObjectShape,
-    parameters::ConstantParam,
     receiver::{LayoutMode, LedStartPosition, cell::GridCell},
     sender::WLEDSender,
     ui::controls::monospace_text_edit,

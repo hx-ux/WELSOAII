@@ -3,7 +3,7 @@ use crate::{
     modulator::Modulator,
     parameters::ModulatedParam,
 };
-use nannou::prelude::{Alpha, Mix, Srgba, egui};
+use nannou::prelude::{Mix, Srgba, egui};
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
 

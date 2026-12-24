@@ -215,11 +215,6 @@ impl PulseBackgroundAnimator {
             visible: settings.visible,
         }
     }
-
-    fn ring_size(&self) -> (f32, f32) {
-        let scale = self.ring_spread * (1.0 + self.index as f32 * 0.3);
-        (self.current_size_w * scale, self.current_size_h * scale)
-    }
 }
 
 impl AnimatedObject for PulseBackgroundAnimator {

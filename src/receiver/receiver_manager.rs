@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
 use crate::{
-    animator::object_shape::ObjectShape,
     receiver::{LayoutMode, LedStartPosition, ReceiverGrid},
     ui::{
         icons::{
@@ -222,12 +221,6 @@ impl ReceiverGridManager {
         for grid in &mut self.grids {
             grid.reset_cells();
         }
-    }
-
-    pub fn apply_object(&mut self, obj_shape: &ObjectShape, obj_color: Srgba) {
-        // for grid in &mut self.grids {
-        //     grid.apply_object(obj_shape, obj_color);
-        // }
     }
 
     pub fn update_and_send_all(&mut self) {

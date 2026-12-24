@@ -1,12 +1,6 @@
 use nannou::{
     geom::{Point2, Rect},
     glam::Vec2,
-    prelude::{Draw, Srgba},
-};
-
-use crate::{
-    animator::animation_type::AnimationType, modulator::Modulator, parameters::ModulatedParam,
-    timecode::TimeCode,
 };
 
 pub enum ObjectShape {
@@ -187,59 +181,6 @@ impl ObjectShape {
         }
     }
 }
-
-//     pub fn draw(&self, draw: &Draw, color: Srgba) {
-//         match self {
-//             ObjectShape::Circle(pos, radius) => {
-//                 draw.ellipse().xy(*pos).radius(*radius).color(color);
-//             }
-//             ObjectShape::Ring {
-//                 center,
-//                 radius,
-//                 thickness,
-//             } => {
-//                 draw.ellipse()
-//                     .xy(*center)
-//                     .radius(*radius)
-//                     .no_fill()
-//                     .stroke_weight(*thickness)
-//                     .stroke_color(color);
-//             }
-//             ObjectShape::Rect(r) => {
-//                 draw.rect().xy(r.xy()).wh(r.wh()).color(color);
-//             }
-//             ObjectShape::RotatedRect {
-//                 center,
-//                 size,
-//                 angle,
-//             } => {
-//                 draw.rect()
-//                     .xy(*center)
-//                     .wh(*size)
-//                     .rotate(*angle)
-//                     .color(color);
-//             }
-//             ObjectShape::Polyline { points, thickness } => {
-//                 if points.len() >= 2 {
-//                     draw.polyline()
-//                         .weight(*thickness)
-//                         .color(color)
-//                         .points(points.iter().copied());
-//                 }
-//             }
-//             ObjectShape::Polylines { paths } => {
-//                 for (points, thickness) in paths {
-//                     if points.len() >= 2 {
-//                         draw.polyline()
-//                             .weight(*thickness)
-//                             .color(color)
-//                             .points(points.iter().copied());
-//                     }
-//                 }
-//             }
-//         }
-//     }
-// }
 
 fn closest_point_on_rect(p: Vec2, rect: &Rect) -> Vec2 {
     Vec2::new(
