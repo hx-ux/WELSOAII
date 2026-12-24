@@ -277,7 +277,12 @@ impl QuantumTunnelAnimator {
         (4.0 + persp * max_r) * (1.0 + beat_wave * 0.14)
     }
 
-    fn build_portal_contour(&self, radius: f32, rot: f32, z_norm: f32) -> Vec<Point2> {
+    fn build_portal_contour(&self) -> Vec<Point2> {
+        let z_normalized = (self.current_z / self.depth.max(0.01)).clamp(0.0, 1.0);
+
+        let radius = self.current_radius();
+        let rot = self.twist * (z_normalized * TAU * 1.2 * 0.45) + self.index as f32 * 0.14;
+
         let (sin_r, cos_r) = rot.sin_cos();
         let to_world = |x: f32, y: f32| -> Point2 {
             pt2(
@@ -306,7 +311,7 @@ impl QuantumTunnelAnimator {
                 (0..=segments)
                     .map(|i| {
                         let a = i as f32 / segments as f32 * TAU;
-                        let wave = (a * 6.0 + z_norm * 2.0).sin() * morph * 0.22;
+                        let wave = (a * 6.0 + z_normalized * 2.0).sin() * morph * 0.22;
                         let r = (radius * (1.0 + wave)).max(2.0);
                         to_world(r * a.cos(), r * a.sin())
                     })
@@ -365,17 +370,7 @@ impl AnimatedObject for QuantumTunnelAnimator {
     }
 
     fn draw(&self, draw: &Draw) {
-        let z_normalized = self.current_z / self.depth;
-
-        let z_normalized = (self.current_z / self.depth.max(0.01)).clamp(0.0, 1.0);
-        let proximity = 1.0 - z_normalized;
-        let radius = self.current_radius();
-
-        let depth_fade = (proximity * 3.8).clamp(0.10, 1.0);
-        let rot = self.twist * (z_normalized * TAU * 1.2 * 0.45) + self.index as f32 * 0.14;
-
-        let pts = self.build_portal_contour(radius, rot, z_normalized);
-
+        let pts = self.build_portal_contour();
         draw.polyline()
             .weight(self.line_weight)
             .color(Srgba::new(
@@ -388,9 +383,10 @@ impl AnimatedObject for QuantumTunnelAnimator {
     }
 
     fn shape(&self) -> ObjectShape {
-        let z_normalized = self.current_z / self.depth;
-        let size = (1.0 - z_normalized).powi(2) * 400.0;
-        ObjectShape::Circle(self.position, size)
+        ObjectShape::Polyline {
+            points: self.build_portal_contour(),
+            thickness: self.line_weight,
+        }
     }
 
     fn color(&self) -> Srgba {
