@@ -50,7 +50,7 @@ impl<T> ConstantParam<T> {
             }
             ui.horizontal(|ui| {
                 if ui.button(ICON_MINUS).clicked() {
-                    changed = true;
+                    changed |= self.decrement();
                 }
 
                 let mut drag = egui::DragValue::new(&mut self.value)
@@ -78,6 +78,7 @@ impl<T> ConstantParam<T> {
                 if ui.button(ICON_PLUS).clicked() {
                     changed |= self.increment();
                 }
+
                 if ui.button(ICON_REFRESH).clicked() {
                     changed = true;
                     self.reset();

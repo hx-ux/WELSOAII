@@ -223,6 +223,6 @@ fn view(app: &App, model: &Model) {
     let draw = app.draw();
     draw.background().color(BLACK);
 
-    model.animator.draw_animator(&draw);
     model.animator.draw_grid(&draw);
+    model.animator.draw_animator(&draw);
 }

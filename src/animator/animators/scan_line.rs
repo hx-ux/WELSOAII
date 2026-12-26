@@ -281,12 +281,20 @@ impl AnimatedObject for ScanLineAnimator {
     }
 
     fn shape(&self) -> ObjectShape {
-        ObjectShape::Rect(Rect::from_x_y_w_h(
-            self.position.x,
-            self.position.y,
-            self.width,
-            self.height,
-        ))
+        if self.tilt.abs() < 1e-6 {
+            ObjectShape::Rect(Rect::from_x_y_w_h(
+                self.position.x,
+                self.position.y,
+                self.width,
+                self.height,
+            ))
+        } else {
+            ObjectShape::RotatedRect {
+                center: self.position,
+                size: vec2(self.width, self.height),
+                angle: self.tilt,
+            }
+        }
     }
 
     fn color(&self) -> Srgba {

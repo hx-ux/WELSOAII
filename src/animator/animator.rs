@@ -83,17 +83,41 @@ impl Animator {
 
         self.receivers.reset_all_cells();
 
-        for layer in self.active_animations.iter() {
-            if !layer.get_visibility() || layer.scale_factor() <= 0.0 {
+        for animator in self.active_animations.iter() {
+            if !animator.get_visibility() || animator.scale_factor() <= 0.0 {
                 continue;
             }
 
-            for obj in layer.get_objects() {
-                let Some(obj_shape) = layer.transform_shape(obj.shape()) else {
+            for obj in animator.get_objects() {
+                let Some(obj_shape) = animator.transform_shape(obj.shape()) else {
                     continue;
                 };
                 let obj_color = obj.color();
-                self.receivers.apply_object(&obj_shape, obj_color);
+                let (left, right, bottom, top) = obj_shape.bounds();
+
+                for grid in self.receivers.grids.iter_mut() {
+                    let (min_col, max_col, min_row, max_row) =
+                        grid.get_cell_range(left, right, bottom, top);
+
+                    for row in min_row..=max_row {
+                        for col in min_col..=max_col {
+                            let idx = grid.get_cell_index(row, col);
+                            if idx >= grid.cells.len() {
+                                continue;
+                            }
+
+                            let cell = &mut grid.cells[idx];
+                            if cell.is_active {
+                                continue;
+                            }
+
+                            if obj_shape.intersects_cell(&cell.rect) {
+                                cell.is_active = true;
+                                cell.display_color = obj_color;
+                            }
+                        }
+                    }
+                }
             }
         }
         self.receivers.update_and_send_all();
